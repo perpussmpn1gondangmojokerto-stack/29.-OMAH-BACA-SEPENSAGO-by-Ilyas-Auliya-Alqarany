@@ -7,6 +7,7 @@ window.OB_APP = (function () {
   var _publicConfig = { authSiswaMode: 'NIS_TINGKAT', autoAktifPendaftar: 'TIDAK' };
   var _studentDashData = null;
   var _adminDashData = null;
+  var _previewCardMember = null;
   var _excelParsedRows = [];
   var _digTimer = null;
   var _opacTimer = null;
@@ -612,11 +613,10 @@ window.OB_APP = (function () {
       });
   }
 
-  function renderStudentDashboard(d) {
-    var p = d.profil;
+  function buildDigitalCardHtml(p) {
+    var qrSvg = window.OB_AUTH.renderQrSvg(p.nis, 78);
     var barcodeSvg = window.OB_AUTH.renderBarcodeSvg(p.nis);
-    $('studentIdCard').innerHTML =
-      '<div class="id-card-top">' +
+    return '<div class="id-card-top">' +
         '<div><small style="opacity:0.8;display:block;font-size:0.72rem">KARTU ANGGOTA DIGITAL</small><strong style="font-size:1rem">Omah Baca Spensago</strong></div>' +
         '<span class="tag" style="background:rgba(255,255,255,0.2);color:#fff">' + esc(p.tingkat) + '</span>' +
       '</div>' +
@@ -624,10 +624,305 @@ window.OB_APP = (function () {
       '<div class="id-card-meta">' +
         '<div><small>NIS</small><strong>' + esc(p.nis) + '</strong></div>' +
         '<div><small>Kelas</small><strong>' + esc(p.kelas || p.tingkat) + '</strong></div>' +
-        '<div><small>Status Akun</small><strong>' + esc(p.statusAkun) + '</strong></div>' +
+        '<div><small>Status Akun</small><strong>' + esc(p.statusAkun || 'Aktif') + '</strong></div>' +
         '<div><small>Terdaftar Sejak</small><strong>' + esc(p.tglDaftar || '-') + '</strong></div>' +
       '</div>' +
-      '<div class="id-card-barcode">' + barcodeSvg + '<span>' + esc(p.nis) + '</span></div>';
+      '<div class="id-card-barcode">' +
+        (qrSvg ? '<div class="id-card-qr">' + qrSvg + '</div>' : '') +
+        '<div class="id-card-bar-wrap">' + barcodeSvg + '<span>' + esc(p.nis) + '</span></div>' +
+      '</div>';
+  }
+
+  function buildPrintCardHtml(p) {
+    var qrSvg = window.OB_AUTH.renderQrSvg(p.nis, 56);
+    var barcodeSvg = window.OB_AUTH.renderBarcodeSvg(p.nis);
+    return '<div class="print-card">' +
+      '<div class="print-card-head">' +
+        '<div class="print-card-brand">' +
+          '<img src="assets/logo-omah-baca.jpg" alt="Logo">' +
+          '<div><div style="font-size:8.5pt;font-weight:800;line-height:1.1">OMAH BACA SPENSAGO</div><div style="font-size:6.5pt;opacity:0.86">SMP NEGERI 1 GONDANG</div></div>' +
+        '</div>' +
+        '<span style="font-size:7pt;font-weight:800;background:rgba(255,255,255,0.22);padding:1.5px 6px;border-radius:99px">' + esc(p.tingkat) + '</span>' +
+      '</div>' +
+      '<div class="print-card-body">' +
+        '<div class="print-card-name">' + esc(p.nama) + '</div>' +
+        '<div class="print-card-info">' +
+          '<span>NIS: <strong>' + esc(p.nis) + '</strong></span>' +
+          '<span>Kelas: <strong>' + esc(p.kelas || p.tingkat) + '</strong></span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="print-card-codes">' +
+        (qrSvg ? '<div style="flex-shrink:0">' + qrSvg + '</div>' : '') +
+        '<div style="flex:1;min-width:0;text-align:center">' + barcodeSvg +
+          '<div style="font-size:7pt;font-weight:800;letter-spacing:0.14em">' + esc(p.nis) + '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function downloadCardPng(p) {
+    if (!p || !p.nis) { toast('Data anggota tidak tersedia.'); return; }
+    var W = 1016;
+    var H = 674;
+    var canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+
+    function finishDraw(logoImg) {
+      ctx.clearRect(0, 0, W, H);
+      var grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, '#0B2D6B');
+      grad.addColorStop(1, '#1565D8');
+      drawRoundedRect(ctx, 0, 0, W, H, 36);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Header area
+      if (logoImg) {
+        ctx.save();
+        drawRoundedRect(ctx, 42, 34, 88, 88, 16);
+        ctx.clip();
+        ctx.drawImage(logoImg, 42, 34, 88, 88);
+        ctx.restore();
+      }
+
+      ctx.fillStyle = '#FFE27A';
+      ctx.font = 'bold 20px "Segoe UI", sans-serif';
+      ctx.fillText('KARTU ANGGOTA PERPUSTAKAAN', logoImg ? 150 : 42, 62);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 34px "Segoe UI", sans-serif';
+      ctx.fillText('Omah Baca Spensago', logoImg ? 150 : 42, 102);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.font = '600 20px "Segoe UI", sans-serif';
+      ctx.fillText('SMP Negeri 1 Gondang · Kab. Mojokerto', logoImg ? 150 : 42, 132);
+
+      // Badge Tingkat
+      drawRoundedRect(ctx, W - 210, 42, 168, 48, 24);
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 22px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(p.tingkat || 'Siswa'), W - 126, 74);
+      ctx.textAlign = 'left';
+
+      // Garis pemisah
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(42, 156, W - 84, 2);
+
+      // Identitas Siswa
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 40px "Segoe UI", sans-serif';
+      var namaTxt = String(p.nama || '');
+      if (namaTxt.length > 32) namaTxt = namaTxt.substring(0, 32) + '...';
+      ctx.fillText(namaTxt, 42, 214);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.font = '600 18px "Segoe UI", sans-serif';
+      ctx.fillText('NOMOR INDUK SISWA (NIS)', 42, 258);
+      ctx.fillText('KELAS / ROMBEL', 380, 258);
+      ctx.fillText('STATUS AKUN', 670, 258);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 28px "Segoe UI", sans-serif';
+      ctx.fillText(String(p.nis || ''), 42, 294);
+      ctx.fillText(String(p.kelas || p.tingkat || '-'), 380, 294);
+      ctx.fillText(String(p.statusAkun || 'Aktif'), 670, 294);
+
+      // White bottom tray for QR + Barcode
+      drawRoundedRect(ctx, 42, 336, W - 84, 266, 22);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+
+      // QR Code di kiri
+      if (window.OB_QR) {
+        try {
+          var qm = window.OB_QR.getMatrix(String(p.nis));
+          var qSize = qm.length;
+          var qPad = 2;
+          var qBox = 216;
+          var cell = qBox / (qSize + qPad * 2);
+          var qx0 = 66;
+          var qy0 = 360;
+          ctx.fillStyle = '#0B2D6B';
+          for (var r = 0; r < qSize; r++) {
+            for (var c = 0; c < qSize; c++) {
+              if (qm[r][c]) {
+                ctx.fillRect(qx0 + (c + qPad) * cell, qy0 + (r + qPad) * cell, Math.ceil(cell), Math.ceil(cell));
+              }
+            }
+          }
+        } catch (e) {}
+      }
+
+      // Barcode Code-39 di kanan
+      var bc = window.OB_AUTH.getBarcodeRuns(String(p.nis));
+      if (bc && bc.bars.length) {
+        var bx0 = 326;
+        var by0 = 374;
+        var maxBw = W - 84 - 320;
+        var scale = Math.min(2.7, maxBw / bc.totalW);
+        var drawW = bc.totalW * scale;
+        var startX = bx0 + (maxBw - drawW) / 2;
+        ctx.fillStyle = '#0B2D6B';
+        for (var i = 0; i < bc.bars.length; i++) {
+          ctx.fillRect(startX + bc.bars[i].x * scale, by0, bc.bars[i].w * scale, 130);
+        }
+        ctx.font = 'bold 24px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(bc.clean, bx0 + maxBw / 2, 542);
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 17px "Segoe UI", sans-serif';
+        ctx.fillText('Pindai QR atau Barcode di Meja Sirkulasi', bx0 + maxBw / 2, 574);
+        ctx.textAlign = 'left';
+      }
+
+      // Footer resmi kartu unduh PNG
+      var tahun = new Date().getFullYear();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.font = '600 16px "Segoe UI", sans-serif';
+      ctx.fillText('Omah Baca Spensago by Ilyas Auliya Alqarany @' + tahun, 42, 642);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillText('Diunduh: ' + new Date().toLocaleDateString('id-ID'), W - 42, 642);
+      ctx.textAlign = 'left';
+
+      var link = document.createElement('a');
+      link.download = 'kartu-anggota-' + String(p.nis).replace(/[^a-zA-Z0-9_-]/g, '') + '.png';
+      link.href = canvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast('Kartu PNG berhasil diunduh.');
+    }
+
+    var img = new Image();
+    img.onload = function () { finishDraw(img); };
+    img.onerror = function () { finishDraw(null); };
+    img.src = 'assets/logo-omah-baca.jpg';
+  }
+
+  var PAPER_SPECS = {
+    'a4-p': { label: 'A4 Portrait', cssSize: 'A4 portrait', cols: 2, perPage: 8 },
+    'a4-l': { label: 'A4 Landscape', cssSize: 'A4 landscape', cols: 3, perPage: 9 },
+    'f4-p': { label: 'F4 Portrait', cssSize: '215mm 330mm', cols: 2, perPage: 10 },
+    'f4-l': { label: 'F4 Landscape', cssSize: '330mm 215mm', cols: 3, perPage: 9 }
+  };
+
+  function printMemberCards(members, paperMode, subtitle) {
+    if (!members || !members.length) {
+      toast('Tidak ada data anggota untuk dicetak.');
+      return;
+    }
+    var mode = PAPER_SPECS[paperMode] ? paperMode : 'a4-p';
+    var spec = PAPER_SPECS[mode];
+    var dynStyle = $('dynamicPrintPageStyle');
+    if (dynStyle) {
+      dynStyle.textContent = '@media print { @page { size: ' + spec.cssSize + '; margin: 8mm; } }';
+    }
+
+    var sheet = $('printSheet');
+    if (!sheet) return;
+    var tahun = new Date().getFullYear();
+    var tglCetak = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    var totalPages = Math.ceil(members.length / spec.perPage);
+    var gridCls = spec.cols === 3 ? 'print-grid-3' : 'print-grid-2';
+    var subText = subtitle ? ' · ' + esc(subtitle) : '';
+
+    var html = '';
+    for (var pIdx = 0; pIdx < totalPages; pIdx++) {
+      var chunk = members.slice(pIdx * spec.perPage, (pIdx + 1) * spec.perPage);
+      var cardsHtml = '';
+      for (var i = 0; i < chunk.length; i++) {
+        cardsHtml += buildPrintCardHtml(chunk[i]);
+      }
+      html += '<div class="print-page ' + mode + '">' +
+        '<div class="print-page-head">' +
+          '<div><strong>KARTU ANGGOTA OMAH BACA SPENSAGO</strong> — SMP Negeri 1 Gondang' + subText + '</div>' +
+          '<div>Total: ' + members.length + ' kartu</div>' +
+        '</div>' +
+        '<div class="' + gridCls + '">' + cardsHtml + '</div>' +
+        '<div class="print-page-footer">' +
+          '<div><strong>Omah Baca Spensago</strong> by Ilyas Auliya Alqarany @' + tahun + '</div>' +
+          '<div>Dicetak: ' + esc(tglCetak) + ' · Kertas ' + esc(spec.label) + ' · Hal. ' + (pIdx + 1) + ' / ' + totalPages + '</div>' +
+        '</div>' +
+      '</div>';
+    }
+    sheet.innerHTML = html;
+    setTimeout(function () {
+      window.print();
+    }, 180);
+  }
+
+  function downloadMyCardPng() {
+    if (!_studentDashData || !_studentDashData.profil) return;
+    downloadCardPng(_studentDashData.profil);
+  }
+
+  function printMyCard() {
+    if (!_studentDashData || !_studentDashData.profil) return;
+    var paper = $('myPrintPaper') ? $('myPrintPaper').value : 'a4-p';
+    printMemberCards([_studentDashData.profil], paper, 'Kartu Pribadi');
+  }
+
+  function openCardPreview(idx) {
+    var m = (window._admLastMembers || [])[idx];
+    if (!m) return;
+    _previewCardMember = m;
+    $('cardPreviewSlot').innerHTML = '<div class="id-card">' + buildDigitalCardHtml(m) + '</div>';
+    $('cardPreviewModal').classList.add('open');
+  }
+
+  function closeCardPreview() {
+    $('cardPreviewModal').classList.remove('open');
+  }
+
+  function downloadPreviewCardPng() {
+    if (_previewCardMember) downloadCardPng(_previewCardMember);
+  }
+
+  function printPreviewCard() {
+    if (!_previewCardMember) return;
+    var paper = $('previewPrintPaper') ? $('previewPrintPaper').value : 'a4-p';
+    printMemberCards([_previewCardMember], paper, _previewCardMember.nama);
+  }
+
+  function adminPrintMassCards() {
+    var tkt = $('admPrintTingkat') ? $('admPrintTingkat').value : '';
+    var paper = $('admPrintPaper') ? $('admPrintPaper').value : 'a4-p';
+    toast('Menyiapkan lembar cetak kartu' + (tkt ? ' ' + tkt : ' semua anggota') + '...');
+    window.OB_API.call('getAnggotaCetak', { tingkat: tkt })
+      .then(function (res) {
+        var list = (res && res.items) || [];
+        if (!list.length) {
+          toast('Tidak ada anggota aktif/terdaftar pada pilihan ' + (tkt || 'Semua') + '.');
+          return;
+        }
+        printMemberCards(list, paper, tkt || 'Semua Anggota');
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function renderStudentDashboard(d) {
+    var p = d.profil;
+    $('studentIdCard').innerHTML = buildDigitalCardHtml(p);
 
     var bkgAktif = (d.booking || []).filter(function (x) { return x.status === 'Menunggu'; });
     $('qDipinjam').textContent = String(d.pinjamanAktif.length);
@@ -1193,6 +1488,14 @@ window.OB_APP = (function () {
             '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.loadAdminAnggota(1,true)">Cari</button>' +
           '</div>' +
         '</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--bd);margin-bottom:14px">' +
+          '<div style="font-size:0.86rem"><strong>Cetak Kartu Anggota (QR + Barcode)</strong><br><span style="color:var(--tx-mut);font-size:0.8rem">Pilih sasaran anggota &amp; format kertas A4/F4 (Portrait/Landscape) dengan footer resmi.</span></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+            '<select id="admPrintTingkat" style="width:auto;min-width:170px"><option value="">Semua Anggota (Cetak All)</option><option value="Kelas 7">Cetak Per Tingkat: Kelas 7</option><option value="Kelas 8">Cetak Per Tingkat: Kelas 8</option><option value="Kelas 9">Cetak Per Tingkat: Kelas 9</option></select>' +
+            '<select id="admPrintPaper" style="width:auto;min-width:165px"><option value="a4-p">A4 Portrait (8/hal)</option><option value="a4-l">A4 Landscape (9/hal)</option><option value="f4-p">F4 Portrait (10/hal)</option><option value="f4-l">F4 Landscape (9/hal)</option></select>' +
+            '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.adminPrintMassCards()">Cetak Kartu Massal (PDF)</button>' +
+          '</div>' +
+        '</div>' +
         '<div id="admAngTableWrap">Memuat...</div>' +
       '</div>';
 
@@ -1425,8 +1728,9 @@ window.OB_APP = (function () {
           $('admAngTableWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Tidak ada anggota sesuai filter.</p>';
           return;
         }
-        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>NIS</th><th>Nama</th><th>Kelas / Tingkat</th><th>Status Akun</th><th>Aksi</th></tr></thead><tbody>';
-        rows.forEach(function (a) {
+        window._admLastMembers = rows;
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>NIS</th><th>Nama</th><th>Kelas / Tingkat</th><th>Status Akun</th><th>Kartu &amp; Kelola</th></tr></thead><tbody>';
+        rows.forEach(function (a, idx) {
           var badgeCls = a.statusAkun === 'Aktif' ? 'tag-ok' : (a.statusAkun === 'Menunggu' ? 'tag-warn' : (a.statusAkun === 'Nonaktif' ? 'tag-err' : ''));
           html += '<tr>' +
             '<td><strong>' + esc(a.nis) + '</strong></td>' +
@@ -1434,6 +1738,9 @@ window.OB_APP = (function () {
             '<td>' + esc(a.kelas) + ' · <span class="tag">' + esc(a.tingkat) + '</span></td>' +
             '<td><span class="tag ' + badgeCls + '">' + esc(a.statusAkun) + '</span></td>' +
             '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+              '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.openCardPreview(' + idx + ')">Kartu</button>' +
+              '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.openEditMember(' + idx + ')">Ubah</button>' +
+              '<button class="btn btn-danger btn-sm" type="button" onclick="OB_APP.adminHapusAnggota(' + idx + ')">Hapus</button>' +
               (a.statusAkun !== 'Aktif' ? '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'Aktif\',false)">Aktifkan</button>' : '') +
               (a.statusAkun !== 'Nonaktif' ? '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'Nonaktif\',false)">Nonaktifkan</button>' : '') +
               '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'\',true)">Reset</button>' +
@@ -1470,6 +1777,57 @@ window.OB_APP = (function () {
       .then(function (res) {
         toast(res.message);
         window.OB_API.clearCache('admin:');
+        loadAdminAnggota(_adminAnggotaPage, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function openEditMember(idx) {
+    var a = (window._admLastMembers || [])[idx];
+    if (!a) return;
+    $('editAngNisLama').value = a.nis || '';
+    $('editAngNis').value = a.nis || '';
+    $('editAngNama').value = a.nama || '';
+    $('editAngTingkat').value = a.tingkat || 'Kelas 7';
+    $('editAngKelas').value = a.kelas || '';
+    $('editAngWa').value = a.wa || '';
+    $('editAngStatus').value = a.statusAkun || 'BelumAktivasi';
+    $('editMemberModal').classList.add('open');
+  }
+
+  function closeEditMember() {
+    $('editMemberModal').classList.remove('open');
+  }
+
+  function submitEditMember() {
+    var payload = {
+      nisLama: ($('editAngNisLama').value || '').trim(),
+      nis: ($('editAngNis').value || '').trim(),
+      nama: ($('editAngNama').value || '').trim(),
+      tingkat: $('editAngTingkat').value,
+      kelas: ($('editAngKelas').value || '').trim(),
+      wa: ($('editAngWa').value || '').trim(),
+      statusAkun: $('editAngStatus').value
+    };
+    window.OB_API.call('simpanAnggota', { anggota: payload })
+      .then(function (res) {
+        toast(res.message);
+        closeEditMember();
+        window.OB_API.clearCache('admin:');
+        loadAdminAnggota(_adminAnggotaPage, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminHapusAnggota(idx) {
+    var a = (window._admLastMembers || [])[idx];
+    if (!a) return;
+    if (!confirm('Hapus anggota "' + a.nama + '" (NIS: ' + a.nis + ')?\nCatatan: Penghapusan otomatis ditolak jika siswa masih meminjam atau membooking buku.')) return;
+    window.OB_API.call('hapusAnggota', { nis: a.nis })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('public:');
         loadAdminAnggota(_adminAnggotaPage, true);
       })
       .catch(function (err) { toast(err.message); });
@@ -1795,6 +2153,17 @@ window.OB_APP = (function () {
     loadAdminAnggota: loadAdminAnggota,
     adminSimpanAnggota: adminSimpanAnggota,
     adminUbahStatus: adminUbahStatus,
+    openEditMember: openEditMember,
+    closeEditMember: closeEditMember,
+    submitEditMember: submitEditMember,
+    adminHapusAnggota: adminHapusAnggota,
+    downloadMyCardPng: downloadMyCardPng,
+    printMyCard: printMyCard,
+    openCardPreview: openCardPreview,
+    closeCardPreview: closeCardPreview,
+    downloadPreviewCardPng: downloadPreviewCardPng,
+    printPreviewCard: printPreviewCard,
+    adminPrintMassCards: adminPrintMassCards,
     adminSimpanBerita: adminSimpanBerita,
     adminHapusBerita: adminHapusBerita,
     adminTanggapiUsulan: adminTanggapiUsulan,

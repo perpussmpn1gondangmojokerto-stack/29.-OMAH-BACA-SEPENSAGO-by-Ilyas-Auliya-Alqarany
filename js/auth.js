@@ -69,28 +69,46 @@ window.OB_AUTH = (function () {
     return isLoggedIn() && _state.user.role === 'Admin';
   }
 
-  function renderBarcodeSvg(codeText) {
+  function getBarcodeRuns(codeText) {
     var clean = String(codeText || '').toUpperCase().replace(/[^0-9A-Z\-. ]/g, '');
-    if (!clean) return '';
+    if (!clean) return { clean: '', bars: [], totalW: 0 };
     var full = '*' + clean + '*';
     var x = 8;
     var narrow = 2;
     var wide = 5;
     var gap = 2;
-    var rects = '';
+    var bars = [];
     for (var i = 0; i < full.length; i++) {
       var pattern = CODE39[full.charAt(i)] || CODE39[' '];
       for (var j = 0; j < 9; j++) {
         var w = pattern.charAt(j) === '1' ? wide : narrow;
         if (j % 2 === 0) {
-          rects += '<rect x="' + x + '" y="4" width="' + w + '" height="42" fill="#0B2D6B"/>';
+          bars.push({ x: x, w: w });
         }
         x += w;
       }
       x += gap;
     }
-    var totalW = x + 6;
-    return '<svg viewBox="0 0 ' + totalW + ' 50" width="100%" height="50" role="img" aria-label="Barcode NIS ' + clean + '" style="max-width:260px;background:#fff;border-radius:6px;padding:4px">' + rects + '</svg>';
+    return { clean: clean, bars: bars, totalW: x + 6 };
+  }
+
+  function renderBarcodeSvg(codeText) {
+    var data = getBarcodeRuns(codeText);
+    if (!data.clean) return '';
+    var rects = '';
+    for (var i = 0; i < data.bars.length; i++) {
+      rects += '<rect x="' + data.bars[i].x + '" y="4" width="' + data.bars[i].w + '" height="42" fill="#0B2D6B"/>';
+    }
+    return '<svg viewBox="0 0 ' + data.totalW + ' 50" width="100%" height="44" role="img" aria-label="Barcode NIS ' + data.clean + '" style="max-width:240px;background:#fff;border-radius:6px;padding:3px">' + rects + '</svg>';
+  }
+
+  function renderQrSvg(codeText, sizePx) {
+    if (!window.OB_QR || !codeText) return '';
+    try {
+      return window.OB_QR.toSvg(String(codeText), sizePx || 78);
+    } catch (e) {
+      return '';
+    }
   }
 
   loadLocal();
@@ -104,6 +122,8 @@ window.OB_AUTH = (function () {
     isLoggedIn: isLoggedIn,
     isSiswa: isSiswa,
     isAdmin: isAdmin,
-    renderBarcodeSvg: renderBarcodeSvg
+    getBarcodeRuns: getBarcodeRuns,
+    renderBarcodeSvg: renderBarcodeSvg,
+    renderQrSvg: renderQrSvg
   };
 })();

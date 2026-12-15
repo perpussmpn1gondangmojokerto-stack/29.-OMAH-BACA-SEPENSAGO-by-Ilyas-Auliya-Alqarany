@@ -8,25 +8,28 @@ window.OB_APP = (function () {
   var _studentDashData = null;
   var _adminDashData = null;
   var _previewCardMember = null;
+  var _admLists = { siswa: [], guru: [] };
   var _excelParsedRows = [];
+  var _guruParsedRows = [];
   var _digTimer = null;
   var _opacTimer = null;
   var _digPage = 1;
   var _opacPage = 1;
   var _adminPinjamPage = 1;
   var _adminAnggotaPage = 1;
+  var _adminGuruPage = 1;
   var _adminKatalogPage = 1;
 
   var FAQ_ITEMS = [
-    ['Apa perbedaan Portal Baca Online dan Katalog OPAC?', 'Portal Baca Online dapat diakses langsung oleh siapa saja tanpa login untuk membaca e-book dan sumber belajar resmi. Katalog OPAC koleksi cetak, Kartu Anggota Digital, Favorit, Booking, dan Usulan khusus untuk siswa serta petugas terdaftar SMPN 1 Gondang.'],
-    ['Bagaimana cara siswa masuk jika data sudah diimpor sekolah?', 'Klik tombol Masuk Siswa, ketik NIS Anda, lalu pilih Tingkat Kelas (Kelas 7, Kelas 8, atau Kelas 9). Pada login pertama akun otomatis aktif.'],
-    ['Bagaimana jika NIS saya belum terdaftar di data impor Excel?', 'Pilih tab Daftar Baru pada jendela login, isi NIS, Nama, Kelas, dan Tingkat Kelas. Petugas perpustakaan akan menyetujui akun Anda.'],
+    ['Apa perbedaan Portal Baca Online dan Katalog OPAC?', 'Portal Baca Online dapat diakses langsung oleh siapa saja tanpa login untuk membaca e-book dan sumber belajar resmi. Katalog OPAC koleksi cetak, Kartu Anggota Digital, Favorit, Booking, dan Usulan khusus untuk Siswa serta Guru/TU terdaftar SMPN 1 Gondang.'],
+    ['Bagaimana cara masuk Siswa dan Guru/TU?', 'Siswa masuk lewat tab Siswa menggunakan NIS + Tingkat Kelas (Kelas 7 / 8 / 9). Guru & TU masuk lewat tab Guru / TU memakai NIP + 4 angka terakhir NIP (atau Nama Lengkap + password 1234 bagi yang tidak punya NIP). Guru/TU bisa mengubah password kapan saja di dashboard akunnya.'],
+    ['Bagaimana jika NIS atau data Guru belum terdaftar di Excel?', 'Pilih tab Daftar Baru pada jendela login, pilih jenis keanggotaan (Siswa atau Guru/TU), isi data diri lalu tunggu persetujuan petugas perpustakaan.'],
     ['Bagaimana cara memasang aplikasi di HP Android, iOS, Tablet, atau Laptop?', 'Di Android/Laptop (Chrome atau Edge), klik tombol Pasang Aplikasi yang muncul di bagian atas. Di iPhone atau iPad (Safari), ketuk ikon Bagikan (Share) lalu pilih Tambahkan ke Layar Utama (Add to Home Screen).'],
-    ['Berapa batas jumlah buku dan lama peminjaman?', 'Setiap siswa dapat meminjam maksimal 2 buku cetak selama 7 hari dan dapat diperpanjang 1 kali melalui petugas perpustakaan.']
+    ['Berapa batas jumlah buku dan lama peminjaman untuk Siswa dan Guru?', 'Ketentuan keanggotaan Siswa dan Guru sama: maksimal meminjam 2 buku cetak selama 7 hari dan dapat diperpanjang 1 kali melalui petugas perpustakaan.']
   ];
 
   var BOT_ANSWERS = {
-    'Cara masuk siswa': 'Ketuk Masuk Siswa, masukkan NIS Anda dan pilih tingkat kelas (Kelas 7, 8, atau 9).',
+    'Cara masuk siswa & guru': 'Siswa masuk pakai NIS + Tingkat (Kelas 7/8/9). Guru/TU masuk pakai NIP + 4 angka terakhir NIP (atau Nama + 1234 jika tanpa NIP).',
     'Baca online gratis': 'Buka menu Baca Online di beranda untuk langsung mengakses koleksi e-book tanpa wajib login.',
     'Cara pasang di HP/Laptop': 'Gunakan tombol Pasang Aplikasi di header (Android/Laptop) atau menu Bagikan -> Add to Home Screen di Safari iPhone/iPad.',
     'Jam layanan': 'Sirkulasi buku cetak buka Senin-Kamis 07.00-14.00 WIB dan Jumat 07.00-11.00 WIB. Portal Baca Online aktif 24 jam.'
@@ -112,7 +115,7 @@ window.OB_APP = (function () {
   }
 
   function goToMemberOrAuth(btnEl) {
-    if (window.OB_AUTH.isSiswa()) {
+    if (window.OB_AUTH.isMember()) {
       navTo('akun', btnEl);
       return;
     }
@@ -188,20 +191,28 @@ window.OB_APP = (function () {
     var user = window.OB_AUTH.getUser();
     var logged = window.OB_AUTH.isLoggedIn();
     var isSiswa = window.OB_AUTH.isSiswa();
+    var isGuru = window.OB_AUTH.isGuru();
+    var isMember = window.OB_AUTH.isMember();
     var isAdmin = window.OB_AUTH.isAdmin();
 
-    if (isSiswa) {
+    if (isGuru) {
+      $('headerAuthLabel').textContent = 'Guru: ' + user.nama.split(' ')[0];
+      $('bottomAuthLabel').textContent = 'Kartu';
+      $('heroBtnAkunLabel').textContent = 'Buka Kartu & Dashboard Guru';
+      if ($('akunEyebrow')) $('akunEyebrow').textContent = 'Portal Pribadi Guru & TU';
+    } else if (isSiswa) {
       $('headerAuthLabel').textContent = user.nama.split(' ')[0] + ' (' + (user.tingkat || '') + ')';
       $('bottomAuthLabel').textContent = 'Kartu';
       $('heroBtnAkunLabel').textContent = 'Buka Kartu & Dashboard Siswa';
+      if ($('akunEyebrow')) $('akunEyebrow').textContent = 'Portal Pribadi Siswa';
     } else if (isAdmin) {
       $('headerAuthLabel').textContent = 'Petugas';
       $('bottomAuthLabel').textContent = 'Admin';
       $('heroBtnAkunLabel').textContent = 'Panel Petugas';
     } else {
-      $('headerAuthLabel').textContent = 'Masuk Siswa';
+      $('headerAuthLabel').textContent = 'Masuk Anggota';
       $('bottomAuthLabel').textContent = 'Masuk';
-      $('heroBtnAkunLabel').textContent = 'Masuk Akun Siswa & OPAC';
+      $('heroBtnAkunLabel').textContent = 'Masuk Siswa / Guru & OPAC';
     }
 
     // OPAC Buku Cetak: Terkunci penuh sebelum login
@@ -209,13 +220,14 @@ window.OB_APP = (function () {
     $('opacUnlocked').classList.toggle('hide', !logged);
     $('btnRefreshOpac').classList.toggle('hide', !logged);
 
-    // Portal Siswa & Admin
-    $('akun').classList.toggle('hide', !isSiswa);
+    // Portal Anggota (Siswa & Guru) & Admin
+    $('akun').classList.toggle('hide', !isMember);
+    if ($('guruPasswordBox')) $('guruPasswordBox').classList.toggle('hide', !isGuru);
     $('adminLocked').classList.toggle('hide', isAdmin);
     $('adminPanel').classList.toggle('hide', !isAdmin);
     $('btnAdminLogout').classList.toggle('hide', !isAdmin);
 
-    // Toggle input password bila mode server NIS_PASSWORD
+    // Toggle input password siswa bila mode server NIS_PASSWORD
     var needPass = _publicConfig.authSiswaMode === 'NIS_PASSWORD';
     $('loginPassWrap').classList.toggle('hide', !needPass);
     $('regPassWrap').classList.toggle('hide', !needPass);
@@ -223,7 +235,7 @@ window.OB_APP = (function () {
     if (logged) {
       loadOpac(1);
     }
-    if (isSiswa) {
+    if (isMember) {
       loadStudentDashboard();
     }
     if (isAdmin) {
@@ -244,9 +256,90 @@ window.OB_APP = (function () {
     document.querySelectorAll('[data-authtab]').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-authtab') === tab);
     });
-    ['siswa', 'daftar', 'admin'].forEach(function (t) {
-      $('authTab-' + t).classList.toggle('hide', t !== tab);
+    ['siswa', 'guru', 'daftar', 'admin'].forEach(function (t) {
+      if ($('authTab-' + t)) $('authTab-' + t).classList.toggle('hide', t !== tab);
     });
+  }
+
+  function toggleRegRoleFields() {
+    var role = $('regRole') ? $('regRole').value : 'Siswa';
+    if ($('regSiswaFields')) $('regSiswaFields').classList.toggle('hide', role === 'Guru');
+    if ($('regGuruFields')) $('regGuruFields').classList.toggle('hide', role !== 'Guru');
+  }
+
+  function submitLoginGuru() {
+    var identitas = ($('loginGuruId').value || '').trim();
+    var password = ($('loginGuruPass').value || '').trim();
+    if (!identitas || !password) {
+      toast('Masukkan NIP (atau Nama jika tanpa NIP) beserta password.');
+      return;
+    }
+    var btn = $('btnSubmitLoginGuru');
+    btn.disabled = true;
+    window.OB_API.call('loginGuru', { identitas: identitas, password: password }, { skipAutoLogout: true })
+      .then(function (res) {
+        window.OB_AUTH.saveLocal(res.token, res.user);
+        $('loginGuruPass').value = '';
+        closeAuthModal();
+        syncAuthUi();
+        toast(res.activatedNow ? 'Akun Guru/TU aktif! Selamat datang, ' + res.user.nama : 'Selamat datang kembali, ' + res.user.nama);
+        navTo('akun');
+      })
+      .catch(function (err) {
+        toast(err.message || 'Gagal masuk akun Guru/TU.');
+      })
+      .finally(function () {
+        btn.disabled = false;
+      });
+  }
+
+  function submitDaftarGuru() {
+    var nip = ($('regGuruNip').value || '').trim();
+    var nama = ($('regGuruNama').value || '').trim();
+    var jabatan = ($('regGuruJabatan').value || '').trim();
+    var wa = ($('regGuruWa').value || '').trim();
+    var password = ($('regGuruPass').value || '').trim();
+    if (!nama) {
+      toast('Nama lengkap Guru/TU wajib diisi.');
+      return;
+    }
+    var btn = $('btnSubmitDaftarGuru');
+    btn.disabled = true;
+    window.OB_API.call('daftarGuru', { nip: nip, nama: nama, jabatan: jabatan, wa: wa, password: password }, { skipAutoLogout: true })
+      .then(function (res) {
+        if (res.pendingApproval) {
+          toast(res.message);
+          closeAuthModal();
+          return;
+        }
+        window.OB_AUTH.saveLocal(res.token, res.user);
+        closeAuthModal();
+        syncAuthUi();
+        toast('Pendaftaran Guru/TU berhasil! Selamat datang, ' + res.user.nama);
+        navTo('akun');
+      })
+      .catch(function (err) {
+        toast(err.message || 'Pendaftaran Guru/TU gagal.');
+      })
+      .finally(function () {
+        btn.disabled = false;
+      });
+  }
+
+  function submitGantiPasswordGuru() {
+    var passwordLama = ($('guruPassLama').value || '').trim();
+    var passwordBaru = ($('guruPassBaru').value || '').trim();
+    if (!passwordLama || passwordBaru.length < 4) {
+      toast('Isi password saat ini dan password baru minimal 4 karakter.');
+      return;
+    }
+    window.OB_API.call('gantiPasswordGuru', { passwordLama: passwordLama, passwordBaru: passwordBaru })
+      .then(function (res) {
+        toast(res.message);
+        $('guruPassLama').value = '';
+        $('guruPassBaru').value = '';
+      })
+      .catch(function (err) { toast(err.message); });
   }
 
   function submitLoginSiswa() {
@@ -541,14 +634,14 @@ window.OB_APP = (function () {
       return;
     }
 
-    var isSiswa = window.OB_AUTH.isSiswa();
+    var isMember = window.OB_AUTH.isMember();
     var html = '';
     for (var i = 0; i < items.length; i++) {
       var b = items[i];
       var statusCls = b.tersedia ? 'tag-ok' : 'tag-err';
       var statusTxt = b.tersedia ? ('Tersedia (' + b.sisaTersedia + ')') : 'Sedang Dipinjam';
       var actions = '';
-      if (isSiswa) {
+      if (isMember) {
         actions += '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.toggleFavorit(\'' + esc(b.id) + '\')" title="Simpan Favorit">' +
           iconSvg(b.isFavorit ? 'heart-fill' : 'heart', 14) +
           '<span>' + (b.isFavorit ? 'Favorit' : 'Simpan') + '</span></button>';
@@ -602,7 +695,7 @@ window.OB_APP = (function () {
   // === PORTAL SISWA & KARTU ANGGOTA DIGITAL ===
 
   function loadStudentDashboard(force) {
-    if (!window.OB_AUTH.isSiswa() || !window.OB_API.isConfigured()) return;
+    if (!window.OB_AUTH.isMember() || !window.OB_API.isConfigured()) return;
     window.OB_API.call('getDashboardSiswa', {}, { cacheKey: 'member:dash', forceRefresh: !!force })
       .then(function (d) {
         _studentDashData = d;
@@ -613,17 +706,22 @@ window.OB_APP = (function () {
       });
   }
 
+  function isMemberGuru(p) {
+    return p && (p.role === 'Guru' || p.tingkat === 'Guru');
+  }
+
   function buildDigitalCardHtml(p) {
+    var guru = isMemberGuru(p);
     var qrSvg = window.OB_AUTH.renderQrSvg(p.nis, 78);
     var barcodeSvg = window.OB_AUTH.renderBarcodeSvg(p.nis);
     return '<div class="id-card-top">' +
-        '<div><small style="opacity:0.8;display:block;font-size:0.72rem">KARTU ANGGOTA DIGITAL</small><strong style="font-size:1rem">Omah Baca Spensago</strong></div>' +
-        '<span class="tag" style="background:rgba(255,255,255,0.2);color:#fff">' + esc(p.tingkat) + '</span>' +
+        '<div><small style="opacity:0.8;display:block;font-size:0.72rem">' + (guru ? 'KARTU ANGGOTA GURU &amp; TU' : 'KARTU ANGGOTA SISWA') + '</small><strong style="font-size:1rem">Omah Baca Spensago</strong></div>' +
+        '<span class="tag" style="background:rgba(255,255,255,0.2);color:#fff">' + esc(guru ? 'Guru / TU' : p.tingkat) + '</span>' +
       '</div>' +
       '<div style="font-size:1.22rem;font-weight:800;margin-bottom:10px">' + esc(p.nama) + '</div>' +
       '<div class="id-card-meta">' +
-        '<div><small>NIS</small><strong>' + esc(p.nis) + '</strong></div>' +
-        '<div><small>Kelas</small><strong>' + esc(p.kelas || p.tingkat) + '</strong></div>' +
+        '<div><small>' + (guru ? 'NIP / ID Anggota' : 'NIS') + '</small><strong>' + esc(p.nis) + '</strong></div>' +
+        '<div><small>' + (guru ? 'Mapel / Jabatan' : 'Kelas') + '</small><strong>' + esc(p.kelas || p.tingkat) + '</strong></div>' +
         '<div><small>Status Akun</small><strong>' + esc(p.statusAkun || 'Aktif') + '</strong></div>' +
         '<div><small>Terdaftar Sejak</small><strong>' + esc(p.tglDaftar || '-') + '</strong></div>' +
       '</div>' +
@@ -634,27 +732,28 @@ window.OB_APP = (function () {
   }
 
   function buildPrintCardHtml(p) {
-    var qrSvg = window.OB_AUTH.renderQrSvg(p.nis, 56);
-    var barcodeSvg = window.OB_AUTH.renderBarcodeSvg(p.nis);
+    var guru = isMemberGuru(p);
+    var qrSvg = window.OB_AUTH.renderQrSvg(p.nis, 48);
+    var barcodeSvg = window.OB_AUTH.renderBarcodeSvg(p.nis, true);
     return '<div class="print-card">' +
       '<div class="print-card-head">' +
         '<div class="print-card-brand">' +
           '<img src="assets/logo-omah-baca.jpg" alt="Logo">' +
-          '<div><div style="font-size:8.5pt;font-weight:800;line-height:1.1">OMAH BACA SPENSAGO</div><div style="font-size:6.5pt;opacity:0.86">SMP NEGERI 1 GONDANG</div></div>' +
+          '<div><div style="font-size:8pt;font-weight:800;line-height:1.1">OMAH BACA SPENSAGO</div><div style="font-size:6.2pt;opacity:0.86">SMP NEGERI 1 GONDANG</div></div>' +
         '</div>' +
-        '<span style="font-size:7pt;font-weight:800;background:rgba(255,255,255,0.22);padding:1.5px 6px;border-radius:99px">' + esc(p.tingkat) + '</span>' +
+        '<span style="font-size:6.6pt;font-weight:800;background:rgba(255,255,255,0.22);padding:1.2px 6px;border-radius:99px">' + esc(guru ? 'GURU/TU' : p.tingkat) + '</span>' +
       '</div>' +
       '<div class="print-card-body">' +
         '<div class="print-card-name">' + esc(p.nama) + '</div>' +
         '<div class="print-card-info">' +
-          '<span>NIS: <strong>' + esc(p.nis) + '</strong></span>' +
-          '<span>Kelas: <strong>' + esc(p.kelas || p.tingkat) + '</strong></span>' +
+          '<span>' + (guru ? 'NIP/ID' : 'NIS') + ': <strong>' + esc(p.nis) + '</strong></span>' +
+          '<span>' + (guru ? 'Jabatan' : 'Kelas') + ': <strong>' + esc(p.kelas || p.tingkat) + '</strong></span>' +
         '</div>' +
       '</div>' +
       '<div class="print-card-codes">' +
         (qrSvg ? '<div style="flex-shrink:0">' + qrSvg + '</div>' : '') +
         '<div style="flex:1;min-width:0;text-align:center">' + barcodeSvg +
-          '<div style="font-size:7pt;font-weight:800;letter-spacing:0.14em">' + esc(p.nis) + '</div>' +
+          '<div style="font-size:6.5pt;font-weight:800;letter-spacing:0.12em">' + esc(p.nis) + '</div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -701,9 +800,10 @@ window.OB_APP = (function () {
         ctx.restore();
       }
 
+      var guru = isMemberGuru(p);
       ctx.fillStyle = '#FFE27A';
       ctx.font = 'bold 20px "Segoe UI", sans-serif';
-      ctx.fillText('KARTU ANGGOTA PERPUSTAKAAN', logoImg ? 150 : 42, 62);
+      ctx.fillText(guru ? 'KARTU ANGGOTA GURU & TU' : 'KARTU ANGGOTA PERPUSTAKAAN', logoImg ? 150 : 42, 62);
 
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 34px "Segoe UI", sans-serif';
@@ -720,14 +820,14 @@ window.OB_APP = (function () {
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 22px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(String(p.tingkat || 'Siswa'), W - 126, 74);
+      ctx.fillText(String(guru ? 'Guru / TU' : (p.tingkat || 'Siswa')), W - 126, 74);
       ctx.textAlign = 'left';
 
       // Garis pemisah
       ctx.fillStyle = 'rgba(255,255,255,0.22)';
       ctx.fillRect(42, 156, W - 84, 2);
 
-      // Identitas Siswa
+      // Identitas Anggota
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 40px "Segoe UI", sans-serif';
       var namaTxt = String(p.nama || '');
@@ -736,8 +836,8 @@ window.OB_APP = (function () {
 
       ctx.fillStyle = 'rgba(255,255,255,0.78)';
       ctx.font = '600 18px "Segoe UI", sans-serif';
-      ctx.fillText('NOMOR INDUK SISWA (NIS)', 42, 258);
-      ctx.fillText('KELAS / ROMBEL', 380, 258);
+      ctx.fillText(guru ? 'NIP / ID ANGGOTA' : 'NOMOR INDUK SISWA (NIS)', 42, 258);
+      ctx.fillText(guru ? 'MAPEL / JABATAN' : 'KELAS / ROMBEL', 380, 258);
       ctx.fillText('STATUS AKUN', 670, 258);
 
       ctx.fillStyle = '#FFFFFF';
@@ -835,7 +935,7 @@ window.OB_APP = (function () {
     var spec = PAPER_SPECS[mode];
     var dynStyle = $('dynamicPrintPageStyle');
     if (dynStyle) {
-      dynStyle.textContent = '@media print { @page { size: ' + spec.cssSize + '; margin: 8mm; } }';
+      dynStyle.textContent = '@media print { @page { size: ' + spec.cssSize + '; margin: 7mm 9mm; } }';
     }
 
     var sheet = $('printSheet');
@@ -882,8 +982,9 @@ window.OB_APP = (function () {
     printMemberCards([_studentDashData.profil], paper, 'Kartu Pribadi');
   }
 
-  function openCardPreview(idx) {
-    var m = (window._admLastMembers || [])[idx];
+  function openCardPreview(listKey, idx) {
+    var list = _admLists[listKey] || [];
+    var m = list[idx];
     if (!m) return;
     _previewCardMember = m;
     $('cardPreviewSlot').innerHTML = '<div class="id-card">' + buildDigitalCardHtml(m) + '</div>';
@@ -904,18 +1005,23 @@ window.OB_APP = (function () {
     printMemberCards([_previewCardMember], paper, _previewCardMember.nama);
   }
 
-  function adminPrintMassCards() {
-    var tkt = $('admPrintTingkat') ? $('admPrintTingkat').value : '';
-    var paper = $('admPrintPaper') ? $('admPrintPaper').value : 'a4-p';
-    toast('Menyiapkan lembar cetak kartu' + (tkt ? ' ' + tkt : ' semua anggota') + '...');
-    window.OB_API.call('getAnggotaCetak', { tingkat: tkt })
+  function adminPrintMassCards(roleOpt) {
+    var tkt = roleOpt === 'Guru' ? 'Guru' : ($('admPrintTingkat') ? $('admPrintTingkat').value : '');
+    var paper = roleOpt === 'Guru'
+      ? ($('admGuruPrintPaper') ? $('admGuruPrintPaper').value : 'a4-p')
+      : ($('admPrintPaper') ? $('admPrintPaper').value : 'a4-p');
+    var reqRole = roleOpt === 'Guru' ? 'Guru' : (tkt === 'ALL_WITH_GURU' ? '' : 'Siswa');
+    if (tkt === 'ALL_WITH_GURU') tkt = '';
+    var label = reqRole === 'Guru' ? 'Semua Guru & TU' : (tkt || (reqRole ? 'Semua Siswa' : 'Semua Anggota'));
+    toast('Menyiapkan lembar cetak KTP presisi: ' + label + '...');
+    window.OB_API.call('getAnggotaCetak', { tingkat: tkt, role: reqRole })
       .then(function (res) {
         var list = (res && res.items) || [];
         if (!list.length) {
-          toast('Tidak ada anggota aktif/terdaftar pada pilihan ' + (tkt || 'Semua') + '.');
+          toast('Tidak ada anggota aktif/terdaftar pada pilihan ' + label + '.');
           return;
         }
-        printMemberCards(list, paper, tkt || 'Semua Anggota');
+        printMemberCards(list, paper, label + ' (Standar KTP)');
       })
       .catch(function (err) { toast(err.message); });
   }
@@ -1097,6 +1203,7 @@ window.OB_APP = (function () {
         renderAdminSirkulasi();
         renderAdminKatalogTab();
         renderAdminAnggotaTab();
+        renderAdminGuruTab();
         renderAdminModerasiTab();
         renderAdminPengaturanTab(d);
       })
@@ -1109,7 +1216,7 @@ window.OB_APP = (function () {
     document.querySelectorAll('[data-atab]').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-atab') === tab);
     });
-    ['sirkulasi', 'katalog', 'anggota', 'moderasi', 'pengaturan'].forEach(function (t) {
+    ['sirkulasi', 'katalog', 'anggota', 'guru', 'moderasi', 'pengaturan'].forEach(function (t) {
       $('atab-' + t).classList.toggle('hide', t !== tab);
     });
   }
@@ -1120,7 +1227,7 @@ window.OB_APP = (function () {
         '<h3 style="margin:0 0 12px">Catat Peminjaman Baru</h3>' +
         '<div class="form-grid cols-3">' +
           '<input id="admPjmBuku" placeholder="Kode Buku (mis. B001)">' +
-          '<input id="admPjmNis" placeholder="NIS Siswa">' +
+          '<input id="admPjmNis" placeholder="NIS Siswa / NIP / ID Guru (GRU-...)">' +
           '<button class="btn" type="button" onclick="OB_APP.adminPinjam()">Pinjamkan Buku</button>' +
         '</div>' +
       '</div>' +
@@ -1128,7 +1235,7 @@ window.OB_APP = (function () {
         '<div class="sec-head" style="margin-bottom:12px">' +
           '<h3 style="margin:0">Daftar Peminjaman</h3>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<input id="admPjmQ" placeholder="Cari buku / NIS / nama..." style="width:200px">' +
+            '<input id="admPjmQ" placeholder="Cari buku / NIS / NIP / nama..." style="width:210px">' +
             '<select id="admPjmStatus" style="width:150px" onchange="OB_APP.loadAdminPinjaman(1)"><option value="Dipinjam">Dipinjam</option><option value="">Semua Status</option><option value="Dikembalikan">Dikembalikan</option></select>' +
             '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.loadAdminPinjaman(1,true)">Cari</button>' +
           '</div>' +
@@ -1451,11 +1558,34 @@ window.OB_APP = (function () {
 
   // --- Admin Tab: Anggota & Import Langsung Excel ---
 
+  function buildPaperSelectHtml(id) {
+    return '<select id="' + id + '" style="width:auto;min-width:190px">' +
+      '<option value="a4-p">A4 Portrait (KTP 8/hal)</option>' +
+      '<option value="f4-p">F4 Portrait (KTP 10/hal)</option>' +
+      '<option value="a4-l">A4 Landscape (KTP 9/hal)</option>' +
+      '<option value="f4-l">F4 Landscape (KTP 9/hal)</option>' +
+    '</select>';
+  }
+
+  function bindDropzone(elId, onFile) {
+    var dz = $(elId);
+    if (!dz) return;
+    dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('drag-over'); });
+    dz.addEventListener('dragleave', function () { dz.classList.remove('drag-over'); });
+    dz.addEventListener('drop', function (e) {
+      e.preventDefault();
+      dz.classList.remove('drag-over');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        onFile(e.dataTransfer.files[0]);
+      }
+    });
+  }
+
   function renderAdminAnggotaTab() {
     $('atab-anggota').innerHTML =
       '<div class="panel" style="margin-bottom:16px">' +
         '<div class="sec-head" style="margin-bottom:10px">' +
-          '<div><h3 style="margin:0">Import Langsung Daftar Anggota dari Excel (.xlsx / .xls / .csv)</h3>' +
+          '<div><h3 style="margin:0">Import Langsung Daftar Anggota Siswa dari Excel (.xlsx / .xls / .csv)</h3>' +
           '<p style="margin:3px 0 0;font-size:0.85rem;color:var(--tx-mut)">Siswa yang diimpor otomatis menjadi anggota terdaftar (akses masuk via <strong>NIS + Tingkat Kelas 7/8/9</strong>).</p></div>' +
           '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.downloadExcelTemplate()">Unduh Template CSV</button>' +
         '</div>' +
@@ -1468,7 +1598,7 @@ window.OB_APP = (function () {
         '<div id="excelPreviewArea" class="hide" style="margin-top:16px"></div>' +
       '</div>' +
       '<div class="panel" style="margin-bottom:16px">' +
-        '<h3 style="margin:0 0 12px">Tambah Anggota Satuan</h3>' +
+        '<h3 style="margin:0 0 12px">Tambah Anggota Siswa Satuan</h3>' +
         '<div class="form-grid cols-3">' +
           '<input id="admAngNis" placeholder="NIS *">' +
           '<input id="admAngNama" placeholder="Nama Lengkap *">' +
@@ -1480,7 +1610,7 @@ window.OB_APP = (function () {
       '</div>' +
       '<div class="panel">' +
         '<div class="sec-head" style="margin-bottom:12px">' +
-          '<h3 style="margin:0">Daftar Anggota Terdaftar</h3>' +
+          '<h3 style="margin:0">Daftar Anggota Siswa Terdaftar</h3>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
             '<input id="admAngQ" placeholder="Cari NIS / nama / kelas..." style="width:180px">' +
             '<select id="admAngFilterTingkat" style="width:130px" onchange="OB_APP.loadAdminAnggota(1)"><option value="">Semua Tingkat</option><option>Kelas 7</option><option>Kelas 8</option><option>Kelas 9</option></select>' +
@@ -1489,40 +1619,94 @@ window.OB_APP = (function () {
           '</div>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--bd);margin-bottom:14px">' +
-          '<div style="font-size:0.86rem"><strong>Cetak Kartu Anggota (QR + Barcode)</strong><br><span style="color:var(--tx-mut);font-size:0.8rem">Pilih sasaran anggota &amp; format kertas A4/F4 (Portrait/Landscape) dengan footer resmi.</span></div>' +
+          '<div style="font-size:0.86rem"><strong>Cetak Kartu Standar KTP (85,6 × 53,98 mm · QR + Barcode)</strong><br><span style="color:var(--tx-mut);font-size:0.8rem">Pilih sasaran cetak &amp; kertas A4/F4 Portrait presisi (tanpa potongan baris) lengkap dengan footer resmi.</span></div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-            '<select id="admPrintTingkat" style="width:auto;min-width:170px"><option value="">Semua Anggota (Cetak All)</option><option value="Kelas 7">Cetak Per Tingkat: Kelas 7</option><option value="Kelas 8">Cetak Per Tingkat: Kelas 8</option><option value="Kelas 9">Cetak Per Tingkat: Kelas 9</option></select>' +
-            '<select id="admPrintPaper" style="width:auto;min-width:165px"><option value="a4-p">A4 Portrait (8/hal)</option><option value="a4-l">A4 Landscape (9/hal)</option><option value="f4-p">F4 Portrait (10/hal)</option><option value="f4-l">F4 Landscape (9/hal)</option></select>' +
+            '<select id="admPrintTingkat" style="width:auto;min-width:190px"><option value="">Semua Siswa (Cetak All Siswa)</option><option value="Kelas 7">Cetak Per Tingkat: Kelas 7</option><option value="Kelas 8">Cetak Per Tingkat: Kelas 8</option><option value="Kelas 9">Cetak Per Tingkat: Kelas 9</option><option value="ALL_WITH_GURU">Semua Siswa + Guru &amp; TU</option></select>' +
+            buildPaperSelectHtml('admPrintPaper') +
             '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.adminPrintMassCards()">Cetak Kartu Massal (PDF)</button>' +
           '</div>' +
         '</div>' +
         '<div id="admAngTableWrap">Memuat...</div>' +
       '</div>';
 
-    var dz = $('excelDropzone');
-    if (dz) {
-      dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('drag-over'); });
-      dz.addEventListener('dragleave', function () { dz.classList.remove('drag-over'); });
-      dz.addEventListener('drop', function (e) {
-        e.preventDefault();
-        dz.classList.remove('drag-over');
-        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-          handleExcelFile(e.dataTransfer.files[0]);
-        }
-      });
-    }
+    bindDropzone('excelDropzone', handleExcelFile);
     loadAdminAnggota(1);
   }
 
-  function downloadExcelTemplate() {
-    var csv = 'NIS,Nama,Kelas,Tingkat,WA\n20260701,Ahmad Fajar Pratama,7A,Kelas 7,081234567890\n20260801,Siti Nurhaliza,8B,Kelas 8,081234567891\n20260901,Budi Santoso,9C,Kelas 9,081234567892\n';
-    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  function renderAdminGuruTab() {
+    var wrap = $('atab-guru');
+    if (!wrap) return;
+    wrap.innerHTML =
+      '<div class="panel" style="margin-bottom:16px">' +
+        '<div class="sec-head" style="margin-bottom:10px">' +
+          '<div><h3 style="margin:0">Import Daftar Guru &amp; TU dari Excel (.xlsx / .xls / .csv)</h3>' +
+          '<p style="margin:3px 0 0;font-size:0.85rem;color:var(--tx-mut)">Login Guru/TU dengan NIP: <strong>NIP + 4 angka terakhir NIP</strong>. Guru/TU tanpa NIP: kosongkan kolom NIP saat impor (otomatis dibuatkan ID <code>GRU-YYYYMM-XXX</code>), masuk via <strong>Nama Lengkap + password <code>1234</code></strong>.</p></div>' +
+          '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.downloadGuruTemplate()">Unduh Template CSV Guru</button>' +
+        '</div>' +
+        '<div id="guruDropzone" class="dropzone" onclick="document.getElementById(\'guruExcelFileInput\').click()">' +
+          '<input id="guruExcelFileInput" type="file" accept=".xlsx,.xls,.csv" class="hide" onchange="OB_APP.handleGuruExcelFile(this.files[0])">' +
+          '<div style="color:var(--pri-mid);margin-bottom:6px">' + iconSvg('upload', 28) + '</div>' +
+          '<strong>Klik untuk memilih file Excel / CSV Guru &amp; TU, atau tarik file ke area ini</strong>' +
+          '<p style="margin:4px 0 0;font-size:0.82rem;color:var(--tx-mut)">Kolom yang dibaca: <code>NIP</code> (opsional — kosongkan jika non-NIP), <code>Nama</code> (wajib), <code>Jabatan</code> / Mapel, <code>WA</code> (opsional).</p>' +
+        '</div>' +
+        '<div id="guruExcelPreviewArea" class="hide" style="margin-top:16px"></div>' +
+      '</div>' +
+      '<div class="panel" style="margin-bottom:16px">' +
+        '<h3 style="margin:0 0 12px">Tambah Guru / Tenaga Kependidikan (TU)</h3>' +
+        '<div class="form-grid cols-3">' +
+          '<input id="admGuruNip" placeholder="NIP (kosongkan jika tidak punya NIP)">' +
+          '<input id="admGuruNama" placeholder="Nama Lengkap &amp; Gelar *">' +
+          '<input id="admGuruJabatan" placeholder="Jabatan / Mapel (mis. Guru IPA / Staf TU)">' +
+          '<input id="admGuruWa" placeholder="No. WA (opsional)">' +
+          '<div></div>' +
+          '<button class="btn" type="button" onclick="OB_APP.adminSimpanGuru()">Simpan Guru / TU</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel">' +
+        '<div class="sec-head" style="margin-bottom:12px">' +
+          '<h3 style="margin:0">Daftar Keanggotaan Guru &amp; TU</h3>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<input id="admGuruQ" placeholder="Cari NIP / ID / nama / jabatan..." style="width:210px">' +
+            '<select id="admGuruFilterStatus" style="width:145px" onchange="OB_APP.loadAdminGuru(1)"><option value="">Semua Status</option><option value="Menunggu">Menunggu ACC</option><option value="BelumAktivasi">Belum Aktivasi</option><option value="Aktif">Aktif</option><option value="Nonaktif">Nonaktif</option></select>' +
+            '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.loadAdminGuru(1,true)">Cari</button>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--bd);margin-bottom:14px">' +
+          '<div style="font-size:0.86rem"><strong>Cetak Kartu Standar KTP Guru &amp; TU (85,6 × 53,98 mm · QR + Barcode)</strong><br><span style="color:var(--tx-mut);font-size:0.8rem">Ketentuan pinjam sama dengan siswa (maks. 2 buku, 7 hari). Gunakan format A4/F4 Portrait presisi.</span></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+            buildPaperSelectHtml('admGuruPrintPaper') +
+            '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.adminPrintMassCards(\'Guru\')">Cetak Semua Kartu Guru &amp; TU (PDF)</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="admGuruTableWrap">Memuat...</div>' +
+      '</div>';
+
+    bindDropzone('guruDropzone', handleGuruExcelFile);
+    loadAdminGuru(1);
+  }
+
+  function triggerDownloadCsv(filename, csvText) {
+    var blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'template-anggota-omah-baca-spensago.csv';
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+  }
+
+  function downloadExcelTemplate() {
+    triggerDownloadCsv(
+      'template-anggota-siswa-spensago.csv',
+      'NIS,Nama,Kelas,Tingkat,WA\n20260701,Ahmad Fajar Pratama,7A,Kelas 7,081234567890\n20260801,Siti Nurhaliza,8B,Kelas 8,081234567891\n20260901,Budi Santoso,9C,Kelas 9,081234567892\n'
+    );
+  }
+
+  function downloadGuruTemplate() {
+    triggerDownloadCsv(
+      'template-guru-tu-spensago.csv',
+      'NIP,Nama,Jabatan,WA\n198501012010011001,Drs. Ahmad Fauzi M.Pd,Guru Bahasa Indonesia,081234567890\n,Siti Aminah S.Pd,Guru BK / Non-NIP,081234567891\n,Budi Santoso,Staf Tata Usaha / Non-NIP,081234567892\n'
+    );
   }
 
   function ensureSheetJsLoaded() {
@@ -1600,14 +1784,36 @@ window.OB_APP = (function () {
     return out;
   }
 
-  function handleExcelFile(file) {
+  function normalizeImportedGuruRows(rawList) {
+    var out = [];
+    rawList.forEach(function (row) {
+      var norm = {};
+      Object.keys(row).forEach(function (k) {
+        norm[String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '')] = String(row[k] === null || row[k] === undefined ? '' : row[k]).trim();
+      });
+      var nip = norm.nip || norm.niy || norm.nik || norm.nomorinduk || norm.id || '';
+      var nama = norm.nama || norm.namalengkap || norm.namaguru || norm.guru || norm.tendik || norm.tu || '';
+      var jabatan = norm.jabatan || norm.mapel || norm.tugas || norm.unit || norm.bagian || norm.kelas || 'Guru / TU';
+      var wa = norm.wa || norm.nowa || norm.hp || norm.nohp || norm.telepon || '';
+      if (!nip && !nama) return;
+      out.push({
+        nip: nip,
+        nama: nama,
+        jabatan: jabatan,
+        wa: wa,
+        valid: !!nama
+      });
+    });
+    return out;
+  }
+
+  function readSpreadsheetFile(file, onRows) {
     if (!file) return;
     var name = (file.name || '').toLowerCase();
     if (name.slice(-4) === '.csv') {
       var readerCsv = new FileReader();
       readerCsv.onload = function (ev) {
-        _excelParsedRows = normalizeImportedRows(parseCsvFallback(ev.target.result));
-        renderExcelPreview(file.name);
+        onRows(parseCsvFallback(ev.target.result));
       };
       readerCsv.readAsText(file);
       return;
@@ -1621,12 +1827,25 @@ window.OB_APP = (function () {
           var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
           var firstSheet = wb.Sheets[wb.SheetNames[0]];
           var json = XLSX.utils.sheet_to_json(firstSheet, { defval: '', raw: false });
-          _excelParsedRows = normalizeImportedRows(json);
-          renderExcelPreview(file.name);
+          onRows(json);
         };
         reader.readAsArrayBuffer(file);
       })
       .catch(function (err) { toast(err.message); });
+  }
+
+  function handleExcelFile(file) {
+    readSpreadsheetFile(file, function (raw) {
+      _excelParsedRows = normalizeImportedRows(raw);
+      renderExcelPreview(file.name);
+    });
+  }
+
+  function handleGuruExcelFile(file) {
+    readSpreadsheetFile(file, function (raw) {
+      _guruParsedRows = normalizeImportedGuruRows(raw);
+      renderGuruExcelPreview(file.name);
+    });
   }
 
   function renderExcelPreview(fileName) {
@@ -1664,13 +1883,49 @@ window.OB_APP = (function () {
     box.innerHTML = html;
   }
 
-  function commitExcelImport() {
-    var validRows = _excelParsedRows.filter(function (x) { return x.valid; });
+  function renderGuruExcelPreview(fileName) {
+    var box = $('guruExcelPreviewArea');
+    box.classList.remove('hide');
+    if (!_guruParsedRows.length) {
+      box.innerHTML = '<p style="color:var(--err)">Tidak ada baris Guru/TU yang terbaca dari file ' + esc(fileName) + '. Pastikan minimal ada kolom Nama (NIP boleh dikosongkan).</p>';
+      return;
+    }
+    var validCount = _guruParsedRows.filter(function (x) { return x.valid; }).length;
+    var invalidCount = _guruParsedRows.length - validCount;
+
+    var html = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">' +
+      '<div><strong>Pratinjau Guru &amp; TU: ' + esc(fileName) + '</strong> · <span class="tag tag-ok">' + validCount + ' valid</span> ' +
+      (invalidCount ? '<span class="tag tag-err">' + invalidCount + ' tanpa nama</span>' : '') + '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+        '<select id="guruModeUpdate" style="width:auto"><option value="skip">Lewati yang sudah ada</option><option value="update">Perbarui Nama/Jabatan lama</option></select>' +
+        '<button id="btnCommitGuruExcel" class="btn btn-sm" type="button" onclick="OB_APP.commitGuruExcelImport()">Impor ' + validCount + ' Guru/TU Sekarang</button>' +
+      '</div>' +
+    '</div>' +
+    '<div id="guruProgressWrap" class="hide" style="margin-bottom:10px">' +
+      '<div class="progress-track"><div id="guruProgressBar" class="progress-fill"></div></div>' +
+      '<small id="guruProgressText" style="color:var(--tx-mut)"></small>' +
+    '</div>' +
+    '<div class="table-wrap"><table class="data-table"><thead><tr><th>NIP / ID</th><th>Nama Lengkap</th><th>Jabatan / Mapel</th><th>Password Awal</th><th>Status Baris</th></tr></thead><tbody>';
+
+    _guruParsedRows.slice(0, 12).forEach(function (r) {
+      var passHint = r.nip && r.nip.length >= 4 ? ('4 digit akhir (' + r.nip.slice(-4) + ')') : '1234 (Non-NIP)';
+      html += '<tr><td>' + esc(r.nip || 'Auto GRU-...') + '</td><td>' + esc(r.nama || '-') + '</td><td>' + esc(r.jabatan || '-') + '</td><td>' + esc(passHint) + '</td>' +
+        '<td><span class="tag ' + (r.valid ? 'tag-ok' : 'tag-err') + '">' + (r.valid ? 'Siap Impor' : 'Nama wajib diisi') + '</span></td></tr>';
+    });
+    if (_guruParsedRows.length > 12) {
+      html += '<tr><td colspan="5" style="color:var(--tx-mut)">... dan ' + (_guruParsedRows.length - 12) + ' baris lainnya.</td></tr>';
+    }
+    html += '</tbody></table></div>';
+    box.innerHTML = html;
+  }
+
+  function runBatchImport(opts) {
+    var validRows = (opts.rows || []).filter(function (x) { return x.valid; });
     if (!validRows.length) { toast('Tidak ada baris valid untuk diimpor.'); return; }
-    var modeUpdate = ($('excelModeUpdate') ? $('excelModeUpdate').value : 'skip');
-    var btn = $('btnCommitExcel');
+    var modeUpdate = ($(opts.modeSelectId) ? $(opts.modeSelectId).value : 'skip');
+    var btn = $(opts.btnId);
     btn.disabled = true;
-    $('excelProgressWrap').classList.remove('hide');
+    $(opts.wrapId).classList.remove('hide');
 
     var batchSize = 150;
     var batches = [];
@@ -1685,20 +1940,20 @@ window.OB_APP = (function () {
 
     function runNext() {
       if (idx >= batches.length) {
-        $('excelProgressBar').style.width = '100%';
-        $('excelProgressText').textContent = 'Selesai: +' + totalIns + ' siswa baru, ' + totalUpd + ' diperbarui, ' + totalSkip + ' dilewati.';
-        toast('Import selesai! +' + totalIns + ' siswa baru terdaftar otomatis.');
+        $(opts.barId).style.width = '100%';
+        $(opts.textId).textContent = 'Selesai: +' + totalIns + ' ' + opts.label + ' baru, ' + totalUpd + ' diperbarui, ' + totalSkip + ' dilewati.';
+        toast('Import selesai! +' + totalIns + ' ' + opts.label + ' baru terdaftar otomatis.');
         btn.disabled = false;
         window.OB_API.clearCache('admin:');
         window.OB_API.clearCache('public:');
-        loadAdminAnggota(1, true);
+        opts.onDone();
         return;
       }
       var pct = Math.round(((idx + 0.3) / batches.length) * 100);
-      $('excelProgressBar').style.width = pct + '%';
-      $('excelProgressText').textContent = 'Mengimpor batch ' + (idx + 1) + ' dari ' + batches.length + '...';
+      $(opts.barId).style.width = pct + '%';
+      $(opts.textId).textContent = 'Mengimpor batch ' + (idx + 1) + ' dari ' + batches.length + '...';
 
-      window.OB_API.call('importAnggotaBatch', { rows: batches[idx], modeUpdate: modeUpdate })
+      window.OB_API.call(opts.action, { rows: batches[idx], modeUpdate: modeUpdate })
         .then(function (res) {
           totalIns += res.inserted || 0;
           totalUpd += res.updated || 0;
@@ -1714,40 +1969,98 @@ window.OB_APP = (function () {
     runNext();
   }
 
+  function commitExcelImport() {
+    runBatchImport({
+      rows: _excelParsedRows,
+      modeSelectId: 'excelModeUpdate',
+      btnId: 'btnCommitExcel',
+      wrapId: 'excelProgressWrap',
+      barId: 'excelProgressBar',
+      textId: 'excelProgressText',
+      action: 'importAnggotaBatch',
+      label: 'siswa',
+      onDone: function () { loadAdminAnggota(1, true); }
+    });
+  }
+
+  function commitGuruExcelImport() {
+    runBatchImport({
+      rows: _guruParsedRows,
+      modeSelectId: 'guruModeUpdate',
+      btnId: 'btnCommitGuruExcel',
+      wrapId: 'guruProgressWrap',
+      barId: 'guruProgressBar',
+      textId: 'guruProgressText',
+      action: 'importGuruBatch',
+      label: 'Guru/TU',
+      onDone: function () { loadAdminGuru(1, true); }
+    });
+  }
+
+  function renderMemberTableHtml(rows, listKey, pagerFnName, isGuruList) {
+    var colId = isGuruList ? 'NIP / ID Anggota' : 'NIS';
+    var colNama = isGuruList ? 'Nama Guru / TU' : 'Nama';
+    var colUnit = isGuruList ? 'Jabatan / Status' : 'Kelas / Tingkat';
+    var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>' + colId + '</th><th>' + colNama + '</th><th>' + colUnit + '</th><th>Status Akun</th><th>Kartu &amp; Kelola</th></tr></thead><tbody>';
+    rows.forEach(function (a, idx) {
+      var badgeCls = a.statusAkun === 'Aktif' ? 'tag-ok' : (a.statusAkun === 'Menunggu' ? 'tag-warn' : (a.statusAkun === 'Nonaktif' ? 'tag-err' : ''));
+      html += '<tr>' +
+        '<td><strong>' + esc(a.nis) + '</strong></td>' +
+        '<td>' + esc(a.nama) + (a.wa ? '<br><small style="color:var(--tx-mut)">' + esc(a.wa) + '</small>' : '') + '</td>' +
+        '<td>' + esc(a.kelas) + ' · <span class="tag">' + esc(a.tingkat) + '</span></td>' +
+        '<td><span class="tag ' + badgeCls + '">' + esc(a.statusAkun) + '</span></td>' +
+        '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.openCardPreview(\'' + listKey + '\',' + idx + ')">Kartu</button>' +
+          '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.openEditMember(\'' + listKey + '\',' + idx + ')">Ubah</button>' +
+          '<button class="btn btn-danger btn-sm" type="button" onclick="OB_APP.adminHapusAnggota(\'' + listKey + '\',' + idx + ')">Hapus</button>' +
+          (a.statusAkun !== 'Aktif' ? '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'Aktif\',false)">Aktifkan</button>' : '') +
+          (a.statusAkun !== 'Nonaktif' ? '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'Nonaktif\',false)">Nonaktifkan</button>' : '') +
+          '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'\',true)">Reset</button>' +
+        '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    return html;
+  }
+
   function loadAdminAnggota(page, force) {
+    if (!$('admAngTableWrap')) return;
     _adminAnggotaPage = page || 1;
     var q = ($('admAngQ') ? $('admAngQ').value : '').trim();
     var tkt = ($('admAngFilterTingkat') ? $('admAngFilterTingkat').value : '');
     var st = ($('admAngFilterStatus') ? $('admAngFilterStatus').value : '');
-    var key = 'admin:ang:' + _adminAnggotaPage + '|' + q + '|' + tkt + '|' + st;
+    var key = 'admin:ang:Siswa:' + _adminAnggotaPage + '|' + q + '|' + tkt + '|' + st;
 
-    window.OB_API.call('getAdminAnggota', { q: q, tingkat: tkt, status: st, page: _adminAnggotaPage, limit: 20 }, { cacheKey: key, forceRefresh: !!force })
+    window.OB_API.call('getAdminAnggota', { q: q, tingkat: tkt, status: st, role: 'Siswa', page: _adminAnggotaPage, limit: 20 }, { cacheKey: key, forceRefresh: !!force })
       .then(function (res) {
         var rows = res.items || [];
         if (!rows.length) {
-          $('admAngTableWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Tidak ada anggota sesuai filter.</p>';
+          _admLists.siswa = [];
+          $('admAngTableWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Tidak ada anggota siswa sesuai filter.</p>';
           return;
         }
-        window._admLastMembers = rows;
-        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>NIS</th><th>Nama</th><th>Kelas / Tingkat</th><th>Status Akun</th><th>Kartu &amp; Kelola</th></tr></thead><tbody>';
-        rows.forEach(function (a, idx) {
-          var badgeCls = a.statusAkun === 'Aktif' ? 'tag-ok' : (a.statusAkun === 'Menunggu' ? 'tag-warn' : (a.statusAkun === 'Nonaktif' ? 'tag-err' : ''));
-          html += '<tr>' +
-            '<td><strong>' + esc(a.nis) + '</strong></td>' +
-            '<td>' + esc(a.nama) + (a.wa ? '<br><small style="color:var(--tx-mut)">' + esc(a.wa) + '</small>' : '') + '</td>' +
-            '<td>' + esc(a.kelas) + ' · <span class="tag">' + esc(a.tingkat) + '</span></td>' +
-            '<td><span class="tag ' + badgeCls + '">' + esc(a.statusAkun) + '</span></td>' +
-            '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
-              '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.openCardPreview(' + idx + ')">Kartu</button>' +
-              '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.openEditMember(' + idx + ')">Ubah</button>' +
-              '<button class="btn btn-danger btn-sm" type="button" onclick="OB_APP.adminHapusAnggota(' + idx + ')">Hapus</button>' +
-              (a.statusAkun !== 'Aktif' ? '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'Aktif\',false)">Aktifkan</button>' : '') +
-              (a.statusAkun !== 'Nonaktif' ? '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'Nonaktif\',false)">Nonaktifkan</button>' : '') +
-              '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'\',true)">Reset</button>' +
-            '</td></tr>';
-        });
-        html += '</tbody></table></div>' + buildPagerHtml(res, 'OB_APP.loadAdminAnggota');
-        $('admAngTableWrap').innerHTML = html;
+        _admLists.siswa = rows;
+        $('admAngTableWrap').innerHTML = renderMemberTableHtml(rows, 'siswa', 'OB_APP.loadAdminAnggota', false) + buildPagerHtml(res, 'OB_APP.loadAdminAnggota');
+      })
+      .catch(function () {});
+  }
+
+  function loadAdminGuru(page, force) {
+    if (!$('admGuruTableWrap')) return;
+    _adminGuruPage = page || 1;
+    var q = ($('admGuruQ') ? $('admGuruQ').value : '').trim();
+    var st = ($('admGuruFilterStatus') ? $('admGuruFilterStatus').value : '');
+    var key = 'admin:ang:Guru:' + _adminGuruPage + '|' + q + '|' + st;
+
+    window.OB_API.call('getAdminAnggota', { q: q, tingkat: '', status: st, role: 'Guru', page: _adminGuruPage, limit: 20 }, { cacheKey: key, forceRefresh: !!force })
+      .then(function (res) {
+        var rows = res.items || [];
+        if (!rows.length) {
+          _admLists.guru = [];
+          $('admGuruTableWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Belum ada data Guru / TU sesuai filter.</p>';
+          return;
+        }
+        _admLists.guru = rows;
+        $('admGuruTableWrap').innerHTML = renderMemberTableHtml(rows, 'guru', 'OB_APP.loadAdminGuru', true) + buildPagerHtml(res, 'OB_APP.loadAdminGuru');
       })
       .catch(function () {});
   }
@@ -1759,7 +2072,8 @@ window.OB_APP = (function () {
       tingkat: $('admAngTingkat').value,
       kelas: ($('admAngKelas').value || '').trim(),
       wa: ($('admAngWa').value || '').trim(),
-      statusAkun: 'BelumAktivasi'
+      statusAkun: 'BelumAktivasi',
+      role: 'Siswa'
     };
     window.OB_API.call('simpanAnggota', { anggota: payload })
       .then(function (res) {
@@ -1772,23 +2086,51 @@ window.OB_APP = (function () {
       .catch(function (err) { toast(err.message); });
   }
 
+  function adminSimpanGuru() {
+    var payload = {
+      nis: ($('admGuruNip').value || '').trim(),
+      nama: ($('admGuruNama').value || '').trim(),
+      tingkat: 'Guru',
+      kelas: ($('admGuruJabatan').value || '').trim() || 'Guru / TU',
+      wa: ($('admGuruWa').value || '').trim(),
+      statusAkun: 'BelumAktivasi',
+      role: 'Guru'
+    };
+    window.OB_API.call('simpanAnggota', { anggota: payload })
+      .then(function (res) {
+        toast(res.message);
+        $('admGuruNip').value = '';
+        $('admGuruNama').value = '';
+        $('admGuruJabatan').value = '';
+        $('admGuruWa').value = '';
+        window.OB_API.clearCache('admin:');
+        loadAdminGuru(1, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
   function adminUbahStatus(nis, statusAkun, resetAktivasi) {
     window.OB_API.call('ubahStatusAnggota', { nis: nis, statusAkun: statusAkun, resetAktivasi: !!resetAktivasi })
       .then(function (res) {
         toast(res.message);
         window.OB_API.clearCache('admin:');
         loadAdminAnggota(_adminAnggotaPage, true);
+        loadAdminGuru(_adminGuruPage, true);
       })
       .catch(function (err) { toast(err.message); });
   }
 
-  function openEditMember(idx) {
-    var a = (window._admLastMembers || [])[idx];
+  function openEditMember(listKey, idx) {
+    var a = (_admLists[listKey] || [])[idx];
     if (!a) return;
+    var isGr = (a.role === 'Guru' || a.tingkat === 'Guru' || listKey === 'guru');
+    $('editAngRole').value = isGr ? 'Guru' : 'Siswa';
+    $('editAngNisLabel').textContent = isGr ? 'NIP / ID Anggota *' : 'NIS *';
+    $('editAngKelasLabel').textContent = isGr ? 'Jabatan / Mapel' : 'Rombel / Kelas (mis. 7A)';
     $('editAngNisLama').value = a.nis || '';
     $('editAngNis').value = a.nis || '';
     $('editAngNama').value = a.nama || '';
-    $('editAngTingkat').value = a.tingkat || 'Kelas 7';
+    $('editAngTingkat').value = a.tingkat || (isGr ? 'Guru' : 'Kelas 7');
     $('editAngKelas').value = a.kelas || '';
     $('editAngWa').value = a.wa || '';
     $('editAngStatus').value = a.statusAkun || 'BelumAktivasi';
@@ -1800,35 +2142,42 @@ window.OB_APP = (function () {
   }
 
   function submitEditMember() {
+    var tkt = $('editAngTingkat').value;
+    var role = tkt === 'Guru' ? 'Guru' : ($('editAngRole').value === 'Guru' ? 'Guru' : 'Siswa');
     var payload = {
       nisLama: ($('editAngNisLama').value || '').trim(),
       nis: ($('editAngNis').value || '').trim(),
       nama: ($('editAngNama').value || '').trim(),
-      tingkat: $('editAngTingkat').value,
+      tingkat: tkt,
       kelas: ($('editAngKelas').value || '').trim(),
       wa: ($('editAngWa').value || '').trim(),
-      statusAkun: $('editAngStatus').value
+      statusAkun: $('editAngStatus').value,
+      role: role
     };
     window.OB_API.call('simpanAnggota', { anggota: payload })
       .then(function (res) {
         toast(res.message);
         closeEditMember();
         window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('public:');
         loadAdminAnggota(_adminAnggotaPage, true);
+        loadAdminGuru(_adminGuruPage, true);
       })
       .catch(function (err) { toast(err.message); });
   }
 
-  function adminHapusAnggota(idx) {
-    var a = (window._admLastMembers || [])[idx];
+  function adminHapusAnggota(listKey, idx) {
+    var a = (_admLists[listKey] || [])[idx];
     if (!a) return;
-    if (!confirm('Hapus anggota "' + a.nama + '" (NIS: ' + a.nis + ')?\nCatatan: Penghapusan otomatis ditolak jika siswa masih meminjam atau membooking buku.')) return;
+    var idLbl = (a.role === 'Guru' || a.tingkat === 'Guru' || listKey === 'guru') ? 'NIP/ID' : 'NIS';
+    if (!confirm('Hapus anggota "' + a.nama + '" (' + idLbl + ': ' + a.nis + ')?\nCatatan: Penghapusan otomatis ditolak jika anggota masih meminjam atau membooking buku.')) return;
     window.OB_API.call('hapusAnggota', { nis: a.nis })
       .then(function (res) {
         toast(res.message);
         window.OB_API.clearCache('admin:');
         window.OB_API.clearCache('public:');
         loadAdminAnggota(_adminAnggotaPage, true);
+        loadAdminGuru(_adminGuruPage, true);
       })
       .catch(function (err) { toast(err.message); });
   }
@@ -2115,8 +2464,12 @@ window.OB_APP = (function () {
     openAuthModal: openAuthModal,
     closeAuthModal: closeAuthModal,
     switchAuthTab: switchAuthTab,
+    toggleRegRoleFields: toggleRegRoleFields,
     submitLoginSiswa: submitLoginSiswa,
+    submitLoginGuru: submitLoginGuru,
     submitDaftarSiswa: submitDaftarSiswa,
+    submitDaftarGuru: submitDaftarGuru,
+    submitGantiPasswordGuru: submitGantiPasswordGuru,
     loginAdmin: loginAdmin,
     loginAdminFromModal: loginAdminFromModal,
     logout: logout,
@@ -2152,6 +2505,11 @@ window.OB_APP = (function () {
     commitExcelImport: commitExcelImport,
     loadAdminAnggota: loadAdminAnggota,
     adminSimpanAnggota: adminSimpanAnggota,
+    loadAdminGuru: loadAdminGuru,
+    downloadGuruTemplate: downloadGuruTemplate,
+    handleGuruExcelFile: handleGuruExcelFile,
+    commitGuruExcelImport: commitGuruExcelImport,
+    adminSimpanGuru: adminSimpanGuru,
     adminUbahStatus: adminUbahStatus,
     openEditMember: openEditMember,
     closeEditMember: closeEditMember,

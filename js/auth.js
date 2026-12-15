@@ -65,6 +65,14 @@ window.OB_AUTH = (function () {
     return isLoggedIn() && _state.user.role === 'Siswa';
   }
 
+  function isGuru() {
+    return isLoggedIn() && _state.user.role === 'Guru';
+  }
+
+  function isMember() {
+    return isSiswa() || isGuru();
+  }
+
   function isAdmin() {
     return isLoggedIn() && _state.user.role === 'Admin';
   }
@@ -92,14 +100,15 @@ window.OB_AUTH = (function () {
     return { clean: clean, bars: bars, totalW: x + 6 };
   }
 
-  function renderBarcodeSvg(codeText) {
+  function renderBarcodeSvg(codeText, compact) {
     var data = getBarcodeRuns(codeText);
     if (!data.clean) return '';
     var rects = '';
     for (var i = 0; i < data.bars.length; i++) {
       rects += '<rect x="' + data.bars[i].x + '" y="4" width="' + data.bars[i].w + '" height="42" fill="#0B2D6B"/>';
     }
-    return '<svg viewBox="0 0 ' + data.totalW + ' 50" width="100%" height="44" role="img" aria-label="Barcode NIS ' + data.clean + '" style="max-width:240px;background:#fff;border-radius:6px;padding:3px">' + rects + '</svg>';
+    var h = compact ? 30 : 44;
+    return '<svg viewBox="0 0 ' + data.totalW + ' 50" width="100%" height="' + h + '" role="img" aria-label="Barcode ' + data.clean + '" style="max-width:240px;background:#fff;border-radius:6px;padding:2px">' + rects + '</svg>';
   }
 
   function renderQrSvg(codeText, sizePx) {
@@ -121,6 +130,8 @@ window.OB_AUTH = (function () {
     getUser: getUser,
     isLoggedIn: isLoggedIn,
     isSiswa: isSiswa,
+    isGuru: isGuru,
+    isMember: isMember,
     isAdmin: isAdmin,
     getBarcodeRuns: getBarcodeRuns,
     renderBarcodeSvg: renderBarcodeSvg,

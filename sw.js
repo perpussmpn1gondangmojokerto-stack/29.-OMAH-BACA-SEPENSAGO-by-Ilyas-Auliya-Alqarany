@@ -4,7 +4,7 @@
  * Permintaan API ke Google Apps Script selalu menuju jaringan agar data selalu real-time.
  */
 
-var CACHE_NAME = 'omah-baca-spensago-v2.0.3';
+var CACHE_NAME = 'omah-baca-spensago-v2.0.4';
 var APP_SHELL = [
   './',
   './index.html',

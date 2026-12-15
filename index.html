@@ -36,7 +36,7 @@
       </div>
       <div class="top-strip-guide">
         <button class="top-strip-btn" type="button" onclick="OB_APP.openGuideModal('pengunjung')">Petunjuk Pengunjung</button>
-        <button class="top-strip-btn" type="button" onclick="OB_APP.openGuideModal('siswa')">Petunjuk Siswa</button>
+        <button class="top-strip-btn" type="button" onclick="OB_APP.openGuideModal('siswa')">Petunjuk Siswa &amp; Guru</button>
         <button class="top-strip-btn" type="button" onclick="OB_APP.openGuideModal('petugas')">Petunjuk Petugas</button>
         <span>Gondang, Kab. Mojokerto · Layanan 24 Jam</span>
       </div>
@@ -71,8 +71,8 @@
               <small>Baca Online gratis tanpa akun &amp; pasang aplikasi</small>
             </button>
             <button class="nav-dd-item" type="button" onclick="OB_APP.openGuideModal('siswa')">
-              <strong>Petunjuk Anggota / Siswa</strong>
-              <small>Login NIS + Kelas 7/8/9, OPAC, Kartu Digital &amp; Booking</small>
+              <strong>Petunjuk Anggota (Siswa &amp; Guru)</strong>
+              <small>Login Siswa (NIS+Kelas) &amp; Guru/TU (NIP/Nama), Kartu KTP, Booking</small>
             </button>
             <button class="nav-dd-item" type="button" onclick="OB_APP.openGuideModal('petugas')">
               <strong>Petunjuk Petugas / Admin</strong>
@@ -299,12 +299,12 @@
     </div>
   </section>
 
-  <!-- Portal Akun Siswa (Muncul saat Siswa Login) -->
+  <!-- Portal Akun Anggota (Siswa & Guru/TU) -->
   <section id="akun" class="hide">
     <div class="container">
       <div class="sec-head">
         <div>
-          <div class="eyebrow">Portal Pribadi Siswa</div>
+          <div class="eyebrow" id="akunEyebrow">Portal Pribadi Anggota</div>
           <h2 class="sec-title">Dashboard &amp; Kartu Anggota Digital</h2>
           <p class="sec-sub">Pantau kuota pinjam, jatuh tempo, booking buku, favorit, serta kirim usulan atau karya.</p>
         </div>
@@ -315,18 +315,27 @@
       </div>
 
       <div class="member-layout">
-        <!-- Kartu Anggota Digital + QR Code & Barcode NIS -->
+        <!-- Kartu Anggota Digital + QR Code & Barcode -->
         <div>
           <div class="id-card" id="studentIdCard"></div>
           <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
             <button class="btn btn-sm" type="button" onclick="OB_APP.downloadMyCardPng()">Unduh Kartu PNG</button>
             <select id="myPrintPaper" style="width:auto;padding:7px 10px;font-size:0.8rem">
-              <option value="a4-p">A4 Portrait</option>
-              <option value="a4-l">A4 Landscape</option>
-              <option value="f4-p">F4 Portrait</option>
-              <option value="f4-l">F4 Landscape</option>
+              <option value="a4-p">A4 Portrait (KTP)</option>
+              <option value="a4-l">A4 Landscape (KTP)</option>
+              <option value="f4-p">F4 Portrait (KTP)</option>
+              <option value="f4-l">F4 Landscape (KTP)</option>
             </select>
             <button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.printMyCard()">Cetak / Simpan PDF</button>
+          </div>
+
+          <div id="guruPasswordBox" class="panel hide" style="margin-top:14px;padding:14px">
+            <strong style="display:block;font-size:0.9rem;margin-bottom:8px">Ganti Password Akun Guru / TU</strong>
+            <div class="form-grid" style="gap:8px">
+              <input id="guruPassLama" type="password" placeholder="Password saat ini (4 digit akhir NIP / 1234)">
+              <input id="guruPassBaru" type="password" placeholder="Password baru (min. 4 karakter)">
+              <button class="btn btn-sm" type="button" onclick="OB_APP.submitGantiPasswordGuru()">Perbarui Password</button>
+            </div>
           </div>
         </div>
 
@@ -444,7 +453,8 @@
         <div class="tab-bar">
           <button class="tab-btn active" type="button" data-atab="sirkulasi" onclick="OB_APP.switchAdminTab('sirkulasi')">Sirkulasi &amp; Booking</button>
           <button class="tab-btn" type="button" data-atab="katalog" onclick="OB_APP.switchAdminTab('katalog')">Katalog &amp; Digital</button>
-          <button class="tab-btn" type="button" data-atab="anggota" onclick="OB_APP.switchAdminTab('anggota')">Anggota &amp; Import Excel</button>
+          <button class="tab-btn" type="button" data-atab="anggota" onclick="OB_APP.switchAdminTab('anggota')">Siswa &amp; Import Excel</button>
+          <button class="tab-btn" type="button" data-atab="guru" onclick="OB_APP.switchAdminTab('guru')">Keanggotaan Guru &amp; TU</button>
           <button class="tab-btn" type="button" data-atab="moderasi" onclick="OB_APP.switchAdminTab('moderasi')">Usulan, Karya &amp; Berita</button>
           <button class="tab-btn" type="button" data-atab="pengaturan" onclick="OB_APP.switchAdminTab('pengaturan')">Pengaturan &amp; Log</button>
         </div>
@@ -452,6 +462,7 @@
         <div id="atab-sirkulasi"></div>
         <div id="atab-katalog" class="hide"></div>
         <div id="atab-anggota" class="hide"></div>
+        <div id="atab-guru" class="hide"></div>
         <div id="atab-moderasi" class="hide"></div>
         <div id="atab-pengaturan" class="hide"></div>
       </div>
@@ -527,11 +538,11 @@
       <a class="drawer-link" href="#home" onclick="OB_APP.toggleDrawer(false)">Beranda</a>
       <a class="drawer-link" href="#baca-online" onclick="OB_APP.toggleDrawer(false)">Portal Baca Online (Publik)</a>
       <a class="drawer-link" href="#katalog" onclick="OB_APP.toggleDrawer(false)">Katalog OPAC (Siswa)</a>
-      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.goToMemberOrAuth()">Portal &amp; Kartu Akun Siswa</button>
+      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.goToMemberOrAuth()">Portal &amp; Kartu Anggota (Siswa / Guru)</button>
       <a class="drawer-link" href="#karya" onclick="OB_APP.toggleDrawer(false)">Berita &amp; Karya Siswa</a>
       <a class="drawer-link" href="#profil" onclick="OB_APP.toggleDrawer(false)">Profil &amp; Jam Layanan</a>
       <a class="drawer-link" href="#faq" onclick="OB_APP.toggleDrawer(false)">FAQ Bantuan</a>
-      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.openGuideModal('pengunjung')">Petunjuk Pengunjung, Siswa &amp; Petugas</button>
+      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.openGuideModal('pengunjung')">Petunjuk Pengunjung, Siswa/Guru &amp; Petugas</button>
       <a class="drawer-link" href="#petugas" onclick="OB_APP.toggleDrawer(false)">Area Petugas / Admin</a>
       <button id="drawerInstallBtn" class="drawer-link hide" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.handleInstallClick()">Pasang Aplikasi di Perangkat</button>
       <a class="drawer-link" href="https://wa.me/628132530912" target="_blank" rel="noopener">Hubungi Pustakawan (WA)</a>
@@ -549,7 +560,8 @@
       </div>
 
       <div class="tab-bar">
-        <button class="tab-btn active" type="button" data-authtab="siswa" onclick="OB_APP.switchAuthTab('siswa')">Masuk Siswa</button>
+        <button class="tab-btn active" type="button" data-authtab="siswa" onclick="OB_APP.switchAuthTab('siswa')">Siswa</button>
+        <button class="tab-btn" type="button" data-authtab="guru" onclick="OB_APP.switchAuthTab('guru')">Guru / TU</button>
         <button class="tab-btn" type="button" data-authtab="daftar" onclick="OB_APP.switchAuthTab('daftar')">Daftar Baru</button>
         <button class="tab-btn" type="button" data-authtab="admin" onclick="OB_APP.switchAuthTab('admin')">Petugas</button>
       </div>
@@ -579,41 +591,91 @@
         </div>
       </div>
 
-      <!-- Tab Daftar Mandiri Siswa Baru -->
-      <div id="authTab-daftar" class="hide">
-        <p style="margin:0 0 12px;font-size:0.86rem;color:var(--tx-mut)">Gunakan formulir ini jika NIS Anda belum tercatat pada daftar impor Excel sekolah.</p>
+      <!-- Tab Login Guru / TU -->
+      <div id="authTab-guru" class="hide">
+        <p style="margin:0 0 12px;font-size:0.86rem;color:var(--tx-mut)">Guru &amp; TU ber-NIP masuk memakai <strong>NIP + 4 angka terakhir NIP</strong>. Bagi yang tidak memiliki NIP, masuk memakai <strong>Nama Lengkap + password <code>1234</code></strong>.</p>
         <div class="form-grid">
           <div>
-            <label class="field-label" for="regNis">NIS</label>
-            <input id="regNis" placeholder="Nomor Induk Siswa">
+            <label class="field-label" for="loginGuruId">NIP / Nama Lengkap (jika tanpa NIP)</label>
+            <input id="loginGuruId" placeholder="Contoh NIP atau Nama Lengkap">
           </div>
           <div>
-            <label class="field-label" for="regNama">Nama Lengkap</label>
-            <input id="regNama" placeholder="Nama lengkap sesuai absen">
+            <label class="field-label" for="loginGuruPass">Password (4 angka akhir NIP / 1234)</label>
+            <input id="loginGuruPass" type="password" placeholder="4 angka akhir NIP atau 1234" onkeydown="if(event.key==='Enter')OB_APP.submitLoginGuru()">
           </div>
-          <div class="form-grid cols-2">
-            <div>
-              <label class="field-label" for="regTingkat">Tingkat Kelas</label>
-              <select id="regTingkat">
-                <option value="Kelas 7">Kelas 7</option>
-                <option value="Kelas 8">Kelas 8</option>
-                <option value="Kelas 9">Kelas 9</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="regKelas">Rombel / Kelas</label>
-              <input id="regKelas" placeholder="Contoh: 7A">
-            </div>
-          </div>
+          <button id="btnSubmitLoginGuru" class="btn" type="button" onclick="OB_APP.submitLoginGuru()">Masuk sebagai Guru / TU</button>
+        </div>
+      </div>
+
+      <!-- Tab Daftar Mandiri Siswa / Guru Baru -->
+      <div id="authTab-daftar" class="hide">
+        <p style="margin:0 0 12px;font-size:0.86rem;color:var(--tx-mut)">Gunakan formulir ini jika data Anda belum tercatat pada daftar impor Excel sekolah.</p>
+        <div class="form-grid">
           <div>
-            <label class="field-label" for="regWa">No. WhatsApp (Opsional)</label>
-            <input id="regWa" placeholder="08xxxxxxxxxx">
+            <label class="field-label" for="regRole">Jenis Keanggotaan</label>
+            <select id="regRole" onchange="OB_APP.toggleRegRoleFields()">
+              <option value="Siswa">Siswa</option>
+              <option value="Guru">Guru / Tenaga Kependidikan (TU)</option>
+            </select>
           </div>
-          <div id="regPassWrap" class="hide">
-            <label class="field-label" for="regPass">Buat Password / PIN Pribadi</label>
-            <input id="regPass" type="password" placeholder="Minimal 6 karakter">
+          <div id="regSiswaFields" class="form-grid">
+            <div>
+              <label class="field-label" for="regNis">NIS</label>
+              <input id="regNis" placeholder="Nomor Induk Siswa">
+            </div>
+            <div>
+              <label class="field-label" for="regNama">Nama Lengkap</label>
+              <input id="regNama" placeholder="Nama lengkap sesuai absen">
+            </div>
+            <div class="form-grid cols-2">
+              <div>
+                <label class="field-label" for="regTingkat">Tingkat Kelas</label>
+                <select id="regTingkat">
+                  <option value="Kelas 7">Kelas 7</option>
+                  <option value="Kelas 8">Kelas 8</option>
+                  <option value="Kelas 9">Kelas 9</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="regKelas">Rombel / Kelas</label>
+                <input id="regKelas" placeholder="Contoh: 7A">
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="regWa">No. WhatsApp (Opsional)</label>
+              <input id="regWa" placeholder="08xxxxxxxxxx">
+            </div>
+            <div id="regPassWrap" class="hide">
+              <label class="field-label" for="regPass">Buat Password / PIN Pribadi</label>
+              <input id="regPass" type="password" placeholder="Minimal 6 karakter">
+            </div>
+            <button id="btnSubmitDaftarSiswa" class="btn" type="button" onclick="OB_APP.submitDaftarSiswa()">Kirim Pendaftaran Siswa</button>
           </div>
-          <button id="btnSubmitDaftarSiswa" class="btn" type="button" onclick="OB_APP.submitDaftarSiswa()">Kirim Pendaftaran</button>
+          <div id="regGuruFields" class="form-grid hide">
+            <div>
+              <label class="field-label" for="regGuruNip">NIP (Kosongkan jika belum memiliki NIP)</label>
+              <input id="regGuruNip" placeholder="18 digit NIP atau kosongkan">
+            </div>
+            <div>
+              <label class="field-label" for="regGuruNama">Nama Lengkap &amp; Gelar *</label>
+              <input id="regGuruNama" placeholder="Contoh: Siti Aminah, S.Pd">
+            </div>
+            <div class="form-grid cols-2">
+              <div>
+                <label class="field-label" for="regGuruJabatan">Mapel / Jabatan TU</label>
+                <input id="regGuruJabatan" placeholder="Contoh: Guru IPA / TU">
+              </div>
+              <div>
+                <label class="field-label" for="regGuruWa">No. WhatsApp (Opsional)</label>
+                <input id="regGuruWa" placeholder="08xxxxxxxxxx">
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="regGuruPass">Password (Opsional — default: 4 angka akhir NIP atau 1234)</label>
+              <input id="regGuruPass" type="password" placeholder="Kosongkan untuk pakai bawaan">
+            </div>
+            <button id="btnSubmitDaftarGuru" class="btn" type="button" onclick="OB_APP.submitDaftarGuru()">Kirim Pendaftaran Guru / TU</button>
+          </div>
         </div>
       </div>
 
@@ -661,7 +723,7 @@
 
       <div class="tab-bar">
         <button class="tab-btn active" type="button" data-gtab="pengunjung" onclick="OB_APP.switchGuideTab('pengunjung')">Pengunjung</button>
-        <button class="tab-btn" type="button" data-gtab="siswa" onclick="OB_APP.switchGuideTab('siswa')">Anggota / Siswa</button>
+        <button class="tab-btn" type="button" data-gtab="siswa" onclick="OB_APP.switchGuideTab('siswa')">Anggota (Siswa &amp; Guru)</button>
         <button class="tab-btn" type="button" data-gtab="petugas" onclick="OB_APP.switchGuideTab('petugas')">Petugas / Admin</button>
       </div>
 
@@ -670,11 +732,11 @@
         <div class="guide-list">
           <div class="guide-step">
             <div class="guide-num">1</div>
-            <div><strong>Baca Online Gratis Tanpa Akun</strong><p>Buka bagian <strong>Portal Baca Online</strong> untuk mencari e-book sekolah serta mengakses SIBI/BSE, iPusnas, Rumah Pendidikan, KBBI, Cambridge Dictionary, Translate Jawa, dan Al-Qur'an Kemenag.</p></div>
+            <div><strong>Baca Online Gratis Tanpa Akun</strong><p>Buka bagian <strong>Portal Baca Online</strong> untuk mencari e-book sekolah serta mengakses SIBI/BSE, iPusnas, Rumah Pendidikan, Ruang Belajar Murid, KBBI, Cambridge Dictionary, Translate Jawa, Al-Qur'an Kemenag, ASN Digital, dan INFO GTK.</p></div>
           </div>
           <div class="guide-step">
             <div class="guide-num">2</div>
-            <div><strong>Pembatasan Katalog OPAC Buku Cetak</strong><p>Koleksi buku cetak perpustakaan, stok rak, dan fitur peminjaman dikhususkan bagi siswa terdaftar SMPN 1 Gondang yang masuk melalui menu <strong>Masuk Siswa</strong>.</p></div>
+            <div><strong>Pembatasan Katalog OPAC Buku Cetak</strong><p>Koleksi buku cetak perpustakaan, stok rak, dan fitur peminjaman dikhususkan bagi <strong>Siswa</strong> dan <strong>Guru / TU</strong> terdaftar SMPN 1 Gondang melalui tombol masuk di bar atas.</p></div>
           </div>
           <div class="guide-step">
             <div class="guide-num">3</div>
@@ -687,28 +749,28 @@
         </div>
       </div>
 
-      <!-- Tab Anggota / Siswa -->
+      <!-- Tab Anggota (Siswa & Guru/TU) -->
       <div id="guideTab-siswa" class="hide">
         <div class="guide-list">
           <div class="guide-step">
             <div class="guide-num">1</div>
-            <div><strong>Masuk / Aktivasi dengan NIS + Tingkat Kelas</strong><p>Klik <strong>Masuk Siswa</strong>, masukkan <strong>NIS</strong> Anda dan pilih jenjang (<strong>Kelas 7</strong>, <strong>Kelas 8</strong>, atau <strong>Kelas 9</strong>). Siswa hasil impor Excel sekolah langsung aktif pada login pertama.</p></div>
+            <div><strong>Cara Masuk Siswa</strong><p>Klik <strong>Masuk</strong> &rarr; tab <strong>Siswa</strong> &rarr; masukkan <strong>NIS</strong> dan pilih jenjang (<strong>Kelas 7</strong>, <strong>Kelas 8</strong>, atau <strong>Kelas 9</strong>). Siswa hasil impor Excel langsung aktif otomatis.</p></div>
           </div>
           <div class="guide-step">
             <div class="guide-num">2</div>
-            <div><strong>Jika NIS Belum Terdaftar di Excel</strong><p>Buka tab <strong>Daftar Baru</strong> di jendela login, isi NIS, Nama Lengkap, Rombel, dan Tingkat Kelas, lalu tunggu persetujuan petugas perpustakaan.</p></div>
+            <div><strong>Cara Masuk Guru &amp; Tenaga Kependidikan (TU)</strong><p>Klik <strong>Masuk</strong> &rarr; tab <strong>Guru / TU</strong>:<br>&bull; <strong>Memiliki NIP:</strong> Masukkan <strong>NIP</strong> dan password awal <strong>4 angka terakhir NIP</strong> Anda.<br>&bull; <strong>Tidak/Belum Memiliki NIP:</strong> Masukkan <strong>Nama Lengkap</strong> dan password awal <strong><code>1234</code></strong>.<br>Setelah masuk, Anda dapat mengganti password kapan saja lewat panel <strong>Ganti Password Akun Guru / TU</strong> di dashboard Anda.</p></div>
           </div>
           <div class="guide-step">
             <div class="guide-num">3</div>
-            <div><strong>Cari OPAC, Simpan Favorit &amp; Booking Buku</strong><p>Setelah masuk, Katalog OPAC terbuka penuh. Anda dapat mengecek lokasi rak, menyimpan buku ke <strong>Favorit</strong>, dan melakukan <strong>Booking</strong> (maksimal 2 buku; ambil di perpustakaan dalam 2 hari).</p></div>
+            <div><strong>Jika Data Belum Terdaftar</strong><p>Buka tab <strong>Daftar Baru</strong>, pilih jenis keanggotaan (<strong>Siswa</strong> atau <strong>Guru / TU</strong>), lalu lengkapi data untuk menunggu persetujuan petugas.</p></div>
           </div>
           <div class="guide-step">
             <div class="guide-num">4</div>
-            <div><strong>Kartu Digital, Usulan Buku &amp; Karya Siswa</strong><p>Tunjukkan <strong>Barcode NIS</strong> pada Kartu Anggota Digital saat meminjam di meja petugas, serta kirim usulan buku baru atau karya resensi langsung dari portal siswa.</p></div>
+            <div><strong>OPAC, Kartu Ukuran KTP, Booking &amp; Karya</strong><p>Nikmati pencarian OPAC penuh, simpan <strong>Favorit</strong>, <strong>Booking</strong> buku (maks. 2 buku, batas ambil 2 hari, pinjam 7 hari), unduh/cetak <strong>Kartu Anggota standar KTP (QR + Barcode)</strong>, serta kirim Usulan Buku dan Karya.</p></div>
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-sm" type="button" onclick="OB_APP.closeGuideModal();OB_APP.goToMemberOrAuth()">Buka Akun / Masuk Siswa</button>
+          <button class="btn btn-sm" type="button" onclick="OB_APP.closeGuideModal();OB_APP.goToMemberOrAuth()">Buka Akun / Masuk Anggota</button>
         </div>
       </div>
 
@@ -721,15 +783,15 @@
           </div>
           <div class="guide-step">
             <div class="guide-num">2</div>
-            <div><strong>Import Massal Siswa dari Excel</strong><p>Masuk ke <strong>Area Petugas &rarr; tab Anggota &amp; Import Excel</strong>. Unggah file <code>.xlsx</code>, <code>.xls</code>, atau <code>.csv</code> berisi NIS, Nama, Kelas, dan Tingkat (7/8/9); siswa otomatis terdaftar.</p></div>
+            <div><strong>Import Massal Siswa &amp; Guru/TU dari Excel</strong><p>&bull; <strong>Siswa:</strong> Tab <strong>Siswa &amp; Import Excel</strong> (kolom NIS, Nama, Kelas, Tingkat 7/8/9).<br>&bull; <strong>Guru &amp; TU:</strong> Tab <strong>Keanggotaan Guru &amp; TU</strong> (kolom NIP opsional, Nama, Mapel/Jabatan, WA). Guru tanpa NIP otomatis dibuatkan ID <code>GRU-...</code> dengan password awal <code>1234</code>; guru ber-NIP memakai 4 digit terakhir NIP.</p></div>
           </div>
           <div class="guide-step">
             <div class="guide-num">3</div>
-            <div><strong>Sirkulasi Harian &amp; Booking</strong><p>Pada tab <strong>Sirkulasi &amp; Booking</strong>, proses antrean booking siswa 1-klik lewat tombol <strong>Serahkan Buku</strong>, catat pinjam cepat, atau klik <strong>Kembali</strong> / <strong>+7 Hari</strong>.</p></div>
+            <div><strong>Cetak Kartu Anggota Ukuran Standar KTP (85.6 × 53.98 mm)</strong><p>Di daftar Siswa maupun Guru/TU, klik <strong>Kartu</strong> (per orang) atau gunakan <strong>Cetak Kartu Massal</strong>. Pilih <strong>A4 Portrait</strong> (isi presisi <strong>8 kartu</strong>/lembar) atau <strong>F4 Portrait</strong> (isi presisi <strong>10 kartu</strong>/lembar) lengkap dengan garis potong dan footer resmi.</p></div>
           </div>
           <div class="guide-step">
             <div class="guide-num">4</div>
-            <div><strong>Moderasi, Konten &amp; Pengaturan</strong><p>Setujui pendaftar siswa baru di tab Anggota, kelola buku cetak dan tautan Baca Online di tab Katalog, terbitkan Berita/Karya di tab Moderasi, serta atur PIN atau mode login siswa di tab Pengaturan.</p></div>
+            <div><strong>Sirkulasi Harian, Ubah/Hapus &amp; Moderasi</strong><p>Proses booking lewat tombol <strong>Serahkan Buku</strong>, gunakan tombol <strong>Ubah</strong> / <strong>Hapus</strong> / <strong>Reset Password</strong> pada setiap daftar anggota, tanggapi Usulan &amp; terbitkan Karya di tab Moderasi.</p></div>
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -797,10 +859,11 @@
         </button>
       </div>
       <input id="editAngNisLama" type="hidden">
+      <input id="editAngRole" type="hidden" value="Siswa">
       <div class="form-grid">
         <div>
-          <label class="field-label" for="editAngNis">NIS</label>
-          <input id="editAngNis" placeholder="NIS siswa">
+          <label class="field-label" id="editAngNisLabel" for="editAngNis">NIS / NIP</label>
+          <input id="editAngNis" placeholder="NIS atau NIP">
         </div>
         <div>
           <label class="field-label" for="editAngNama">Nama Lengkap</label>
@@ -808,16 +871,17 @@
         </div>
         <div class="form-grid cols-2">
           <div>
-            <label class="field-label" for="editAngTingkat">Tingkat</label>
+            <label class="field-label" for="editAngTingkat">Tingkat / Kategori</label>
             <select id="editAngTingkat">
               <option value="Kelas 7">Kelas 7</option>
               <option value="Kelas 8">Kelas 8</option>
               <option value="Kelas 9">Kelas 9</option>
+              <option value="Guru">Guru / TU</option>
             </select>
           </div>
           <div>
-            <label class="field-label" for="editAngKelas">Rombel / Kelas</label>
-            <input id="editAngKelas" placeholder="Contoh: 7A">
+            <label class="field-label" id="editAngKelasLabel" for="editAngKelas">Rombel / Jabatan</label>
+            <input id="editAngKelas" placeholder="Contoh: 7A atau Guru IPA">
           </div>
         </div>
         <div class="form-grid cols-2">

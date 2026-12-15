@@ -95,7 +95,7 @@
 
         <button id="btnHeaderAuth" class="btn btn-sm" type="button" onclick="OB_APP.openAuthModal('siswa')">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          <span id="headerAuthLabel">Masuk Siswa</span>
+          <span id="headerAuthLabel">Masuk / Daftar</span>
         </button>
 
         <button class="icon-btn" type="button" onclick="OB_APP.toggleDrawer(true)" aria-label="Menu Lainnya" title="Menu Lainnya">
@@ -111,7 +111,7 @@
       <div>
         <div class="hero-kicker">Kreatif · Inovatif · Tanggap · Aktif</div>
         <h1>Omah Baca <span>Spensago</span></h1>
-        <p>Perpustakaan Digital SMP Negeri 1 Gondang, Kab. Mojokerto. Pengunjung bebas menikmati <strong>Portal Baca Online</strong> secara langsung, sementara Katalog OPAC, Kartu Anggota Digital, dan Layanan Peminjaman terbuka khusus melalui Akun Siswa.</p>
+        <p>Perpustakaan Digital SMP Negeri 1 Gondang, Kab. Mojokerto. Pengunjung bebas menikmati <strong>Portal Baca Online</strong> secara langsung, sementara Katalog OPAC, Kartu Anggota Digital, dan Layanan Peminjaman terbuka khusus melalui Akun Anggota (Siswa &amp; Guru/TU).</p>
         <div class="hero-cta">
           <a class="btn btn-acc" href="#baca-online">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
@@ -119,7 +119,7 @@
           </a>
           <button id="heroBtnAkun" class="btn btn-hero-ghost" type="button" onclick="OB_APP.goToMemberOrAuth()">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span id="heroBtnAkunLabel">Masuk Akun Siswa &amp; OPAC</span>
+            <span id="heroBtnAkunLabel">Masuk / Daftar Anggota</span>
           </button>
           <button id="heroBtnInstall" class="btn btn-hero-ghost hide" type="button" onclick="OB_APP.handleInstallClick()">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
@@ -266,9 +266,11 @@
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
         <h3>Katalog OPAC Terkunci untuk Pengunjung Umum</h3>
-        <p>Sesuai kebijakan perpustakaan, penelusuran katalog buku cetak sekolah hanya terbuka bagi siswa dan petugas terdaftar SMP Negeri 1 Gondang. Masuk menggunakan <strong>NIS &amp; Tingkat Kelas (7 / 8 / 9)</strong>, atau gunakan <strong>Portal Baca Online</strong> bila hanya ingin membaca daring.</p>
+        <p>Sesuai kebijakan perpustakaan, penelusuran katalog buku cetak sekolah terbuka khusus bagi Siswa, Guru / TU, dan Petugas terdaftar SMP Negeri 1 Gondang. Masuk melalui akun anggota (atau daftar baru), atau gunakan <strong>Portal Baca Online</strong> bila hanya ingin membaca daring.</p>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-          <button class="btn" type="button" onclick="OB_APP.openAuthModal('siswa')">Masuk Akun Siswa</button>
+          <button class="btn" type="button" onclick="OB_APP.openAuthModal('siswa')">Masuk Siswa</button>
+          <button class="btn btn-soft" type="button" onclick="OB_APP.openAuthModal('guru')">Masuk Guru / TU</button>
+          <button class="btn btn-outline" type="button" onclick="OB_APP.openAuthModal('daftar')">Daftar Baru</button>
           <a class="btn btn-outline" href="#baca-online">Lanjut Baca Online</a>
         </div>
       </div>
@@ -537,7 +539,7 @@
       </div>
       <a class="drawer-link" href="#home" onclick="OB_APP.toggleDrawer(false)">Beranda</a>
       <a class="drawer-link" href="#baca-online" onclick="OB_APP.toggleDrawer(false)">Portal Baca Online (Publik)</a>
-      <a class="drawer-link" href="#katalog" onclick="OB_APP.toggleDrawer(false)">Katalog OPAC (Siswa)</a>
+      <a class="drawer-link" href="#katalog" onclick="OB_APP.toggleDrawer(false)">Katalog OPAC (Siswa &amp; Guru)</a>
       <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.goToMemberOrAuth()">Portal &amp; Kartu Anggota (Siswa / Guru)</button>
       <a class="drawer-link" href="#karya" onclick="OB_APP.toggleDrawer(false)">Berita &amp; Karya Siswa</a>
       <a class="drawer-link" href="#profil" onclick="OB_APP.toggleDrawer(false)">Profil &amp; Jam Layanan</a>
@@ -754,11 +756,11 @@
         <div class="guide-list">
           <div class="guide-step">
             <div class="guide-num">1</div>
-            <div><strong>Cara Masuk Siswa</strong><p>Klik <strong>Masuk</strong> &rarr; tab <strong>Siswa</strong> &rarr; masukkan <strong>NIS</strong> dan pilih jenjang (<strong>Kelas 7</strong>, <strong>Kelas 8</strong>, atau <strong>Kelas 9</strong>). Siswa hasil impor Excel langsung aktif otomatis.</p></div>
+            <div><strong>Cara Masuk Siswa</strong><p>Klik <strong>Masuk / Daftar</strong> &rarr; tab <strong>Siswa</strong> &rarr; masukkan <strong>NIS</strong> dan pilih jenjang (<strong>Kelas 7</strong>, <strong>Kelas 8</strong>, atau <strong>Kelas 9</strong>). Siswa hasil impor Excel langsung aktif otomatis.</p></div>
           </div>
           <div class="guide-step">
             <div class="guide-num">2</div>
-            <div><strong>Cara Masuk Guru &amp; Tenaga Kependidikan (TU)</strong><p>Klik <strong>Masuk</strong> &rarr; tab <strong>Guru / TU</strong>:<br>&bull; <strong>Memiliki NIP:</strong> Masukkan <strong>NIP</strong> dan password awal <strong>4 angka terakhir NIP</strong> Anda.<br>&bull; <strong>Tidak/Belum Memiliki NIP:</strong> Masukkan <strong>Nama Lengkap</strong> dan password awal <strong><code>1234</code></strong>.<br>Setelah masuk, Anda dapat mengganti password kapan saja lewat panel <strong>Ganti Password Akun Guru / TU</strong> di dashboard Anda.</p></div>
+            <div><strong>Cara Masuk Guru &amp; Tenaga Kependidikan (TU)</strong><p>Klik <strong>Masuk / Daftar</strong> &rarr; tab <strong>Guru / TU</strong>:<br>&bull; <strong>Memiliki NIP:</strong> Masukkan <strong>NIP</strong> dan password awal <strong>4 angka terakhir NIP</strong> Anda.<br>&bull; <strong>Tidak/Belum Memiliki NIP:</strong> Masukkan <strong>Nama Lengkap</strong> dan password awal <strong><code>1234</code></strong>.<br>Setelah masuk, Anda dapat mengganti password kapan saja lewat panel <strong>Ganti Password Akun Guru / TU</strong> di dashboard Anda.</p></div>
           </div>
           <div class="guide-step">
             <div class="guide-num">3</div>
@@ -814,7 +816,7 @@
         </button>
       </div>
       <div id="chatMsgs" class="chat-msgs">
-        <div class="chat-bubble-bot">Halo! Pilih pertanyaan cepat di bawah untuk panduan akses Baca Online, Akun Siswa, maupun pemasangan aplikasi.</div>
+        <div class="chat-bubble-bot">Halo! Pilih pertanyaan cepat di bawah untuk panduan akses Baca Online, Akun Siswa &amp; Guru/TU, maupun pemasangan aplikasi.</div>
       </div>
       <div id="chatQuick" class="chat-quick"></div>
     </div>

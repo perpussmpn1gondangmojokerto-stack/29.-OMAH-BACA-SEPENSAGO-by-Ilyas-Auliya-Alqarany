@@ -210,9 +210,9 @@ window.OB_APP = (function () {
       $('bottomAuthLabel').textContent = 'Admin';
       $('heroBtnAkunLabel').textContent = 'Panel Petugas';
     } else {
-      $('headerAuthLabel').textContent = 'Masuk Anggota';
+      $('headerAuthLabel').textContent = 'Masuk / Daftar';
       $('bottomAuthLabel').textContent = 'Masuk';
-      $('heroBtnAkunLabel').textContent = 'Masuk Siswa / Guru & OPAC';
+      $('heroBtnAkunLabel').textContent = 'Masuk / Daftar Anggota';
     }
 
     // OPAC Buku Cetak: Terkunci penuh sebelum login

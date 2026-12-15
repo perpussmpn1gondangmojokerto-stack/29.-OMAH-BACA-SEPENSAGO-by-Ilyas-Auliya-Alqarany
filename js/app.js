@@ -1700,10 +1700,42 @@ window.OB_APP = (function () {
     m.scrollTop = m.scrollHeight;
   }
 
+  function toggleGuideDropdown(force) {
+    var dd = $('navGuideDd');
+    if (!dd) return;
+    var next = typeof force === 'boolean' ? force : !dd.classList.contains('open');
+    dd.classList.toggle('open', next);
+    var btn = $('btnNavGuide');
+    if (btn) btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+  }
+
+  function openGuideModal(tab) {
+    toggleGuideDropdown(false);
+    switchGuideTab(tab || 'pengunjung');
+    if ($('guideModal')) $('guideModal').classList.add('open');
+  }
+
+  function closeGuideModal() {
+    if ($('guideModal')) $('guideModal').classList.remove('open');
+  }
+
+  function switchGuideTab(tab) {
+    document.querySelectorAll('[data-gtab]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-gtab') === tab);
+    });
+    ['pengunjung', 'siswa', 'petugas'].forEach(function (t) {
+      if ($('guideTab-' + t)) $('guideTab-' + t).classList.toggle('hide', t !== tab);
+    });
+  }
+
   // === BOOTSTRAP ===
 
   function init() {
     if ($('footerYear')) $('footerYear').textContent = String(new Date().getFullYear());
+    document.addEventListener('click', function (e) {
+      var dd = $('navGuideDd');
+      if (dd && !dd.contains(e.target)) toggleGuideDropdown(false);
+    });
     initTheme();
     initFaqAndBot();
     checkApiBanner();
@@ -1770,6 +1802,10 @@ window.OB_APP = (function () {
     adminSimpanConfig: adminSimpanConfig,
     adminGantiPin: adminGantiPin,
     toggleChat: toggleChat,
-    askBot: askBot
+    askBot: askBot,
+    toggleGuideDropdown: toggleGuideDropdown,
+    openGuideModal: openGuideModal,
+    closeGuideModal: closeGuideModal,
+    switchGuideTab: switchGuideTab
   };
 })();

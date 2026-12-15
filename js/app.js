@@ -1,0 +1,1775 @@
+/**
+ * Aplikasi Utama Omah Baca Spensago (PWA Multi-Device)
+ * Standar: ZettBOT Engine — Tanpa nested template literals, tanpa data dummy tiruan,
+ * backend search/pagination, dan client-side in-memory caching.
+ */
+window.OB_APP = (function () {
+  var _publicConfig = { authSiswaMode: 'NIS_TINGKAT', autoAktifPendaftar: 'TIDAK' };
+  var _studentDashData = null;
+  var _adminDashData = null;
+  var _excelParsedRows = [];
+  var _digTimer = null;
+  var _opacTimer = null;
+  var _digPage = 1;
+  var _opacPage = 1;
+  var _adminPinjamPage = 1;
+  var _adminAnggotaPage = 1;
+  var _adminKatalogPage = 1;
+
+  var FAQ_ITEMS = [
+    ['Apa perbedaan Portal Baca Online dan Katalog OPAC?', 'Portal Baca Online dapat diakses langsung oleh siapa saja tanpa login untuk membaca e-book dan sumber belajar resmi. Katalog OPAC koleksi cetak, Kartu Anggota Digital, Favorit, Booking, dan Usulan khusus untuk siswa serta petugas terdaftar SMPN 1 Gondang.'],
+    ['Bagaimana cara siswa masuk jika data sudah diimpor sekolah?', 'Klik tombol Masuk Siswa, ketik NIS Anda, lalu pilih Tingkat Kelas (Kelas 7, Kelas 8, atau Kelas 9). Pada login pertama akun otomatis aktif.'],
+    ['Bagaimana jika NIS saya belum terdaftar di data impor Excel?', 'Pilih tab Daftar Baru pada jendela login, isi NIS, Nama, Kelas, dan Tingkat Kelas. Petugas perpustakaan akan menyetujui akun Anda.'],
+    ['Bagaimana cara memasang aplikasi di HP Android, iOS, Tablet, atau Laptop?', 'Di Android/Laptop (Chrome atau Edge), klik tombol Pasang Aplikasi yang muncul di bagian atas. Di iPhone atau iPad (Safari), ketuk ikon Bagikan (Share) lalu pilih Tambahkan ke Layar Utama (Add to Home Screen).'],
+    ['Berapa batas jumlah buku dan lama peminjaman?', 'Setiap siswa dapat meminjam maksimal 2 buku cetak selama 7 hari dan dapat diperpanjang 1 kali melalui petugas perpustakaan.']
+  ];
+
+  var BOT_ANSWERS = {
+    'Cara masuk siswa': 'Ketuk Masuk Siswa, masukkan NIS Anda dan pilih tingkat kelas (Kelas 7, 8, atau 9).',
+    'Baca online gratis': 'Buka menu Baca Online di beranda untuk langsung mengakses koleksi e-book tanpa wajib login.',
+    'Cara pasang di HP/Laptop': 'Gunakan tombol Pasang Aplikasi di header (Android/Laptop) atau menu Bagikan -> Add to Home Screen di Safari iPhone/iPad.',
+    'Jam layanan': 'Sirkulasi buku cetak buka Senin-Kamis 07.00-14.00 WIB dan Jumat 07.00-11.00 WIB. Portal Baca Online aktif 24 jam.'
+  };
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function esc(val) {
+    return String(val === null || val === undefined ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function toast(msg) {
+    var el = $('toast');
+    if (!el) return;
+    el.textContent = String(msg || '');
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(function () {
+      el.classList.remove('show');
+    }, 3800);
+  }
+
+  function iconSvg(name, size) {
+    var s = size || 16;
+    var p = 'width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+    if (name === 'book') return '<svg ' + p + '><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>';
+    if (name === 'globe') return '<svg ' + p + '><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+    if (name === 'heart') return '<svg ' + p + '><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+    if (name === 'heart-fill') return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+    if (name === 'external') return '<svg ' + p + '><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+    if (name === 'bookmark') return '<svg ' + p + '><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
+    if (name === 'upload') return '<svg ' + p + '><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
+    if (name === 'chevron') return '<svg ' + p + '><polyline points="6 9 12 15 18 9"/></svg>';
+    return '';
+  }
+
+  // === TEMA & NAVIGASI ===
+
+  function initTheme() {
+    var saved = '';
+    try { saved = localStorage.getItem('ob_theme') || ''; } catch (e) {}
+    if (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      saved = 'dark';
+    }
+    applyTheme(saved === 'dark' ? 'dark' : 'light');
+  }
+
+  function applyTheme(mode) {
+    document.documentElement.setAttribute('data-theme', mode);
+    try { localStorage.setItem('ob_theme', mode); } catch (e) {}
+    var ic = $('iconTheme');
+    if (ic) {
+      ic.innerHTML = mode === 'dark'
+        ? '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>'
+        : '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+    }
+  }
+
+  function toggleTheme() {
+    var cur = document.documentElement.getAttribute('data-theme');
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  }
+
+  function toggleDrawer(open) {
+    var el = $('overflowDrawer');
+    if (el) el.classList.toggle('open', !!open);
+  }
+
+  function navTo(sectionId, btnEl) {
+    if (btnEl) {
+      document.querySelectorAll('.bottom-nav-item').forEach(function (b) { b.classList.remove('active'); });
+      btnEl.classList.add('active');
+    }
+    var target = $(sectionId);
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function goToMemberOrAuth(btnEl) {
+    if (window.OB_AUTH.isSiswa()) {
+      navTo('akun', btnEl);
+      return;
+    }
+    if (window.OB_AUTH.isAdmin()) {
+      navTo('petugas', btnEl);
+      return;
+    }
+    openAuthModal('siswa');
+  }
+
+  // === PWA MULTI-DEVICE INSTALL ===
+
+  function updateInstallUi(st) {
+    var show = !st.installed && (st.promptReady || st.ios);
+    var dismissed = false;
+    try { dismissed = sessionStorage.getItem('ob_install_dismissed') === '1'; } catch (e) {}
+
+    $('btnInstallTop').classList.toggle('hide', !show);
+    $('heroBtnInstall').classList.toggle('hide', !show);
+    $('drawerInstallBtn').classList.toggle('hide', !show);
+    $('installBanner').classList.toggle('hide', !show || dismissed);
+
+    if (st.ios && $('installBannerText')) {
+      $('installBannerText').textContent = 'Pengguna iPhone/iPad: Ketuk Pasang Aplikasi untuk panduan 3 langkah memasang ke Layar Utama Safari.';
+    }
+  }
+
+  function handleInstallClick() {
+    var st = window.OB_PWA.getStatus();
+    if (st.promptReady) {
+      window.OB_PWA.triggerInstall().then(function (ok) {
+        if (ok) toast('Aplikasi berhasil dipasang di perangkat Anda.');
+      });
+      return;
+    }
+    if (st.ios) {
+      $('iosInstallModal').classList.add('open');
+      return;
+    }
+    toast('Gunakan menu browser -> Install App / Tambahkan ke Layar Utama.');
+  }
+
+  function dismissInstallBanner() {
+    try { sessionStorage.setItem('ob_install_dismissed', '1'); } catch (e) {}
+    $('installBanner').classList.add('hide');
+  }
+
+  // === CONFIG BANNER ===
+
+  function checkApiBanner() {
+    var configured = window.OB_API.isConfigured();
+    $('apiSetupBanner').classList.toggle('hide', configured);
+    if (!configured && $('quickApiInput')) {
+      $('quickApiInput').value = window.OB_API.getApiUrl();
+    }
+  }
+
+  function saveQuickApiUrl() {
+    var val = ($('quickApiInput').value || '').trim();
+    if (val.indexOf('https://script.google.com/') !== 0 || val.indexOf('/exec') === -1) {
+      toast('Masukkan URL Web App GAS yang valid (berawalan https://script.google.com/ dan berakhiran /exec).');
+      return;
+    }
+    window.OB_API.setOverrideApiUrl(val);
+    checkApiBanner();
+    toast('URL API tersimpan di browser ini. Menghubungkan...');
+    bootData();
+  }
+
+  // === SINKRONISASI STATUS UI LOGIN ===
+
+  function syncAuthUi() {
+    var user = window.OB_AUTH.getUser();
+    var logged = window.OB_AUTH.isLoggedIn();
+    var isSiswa = window.OB_AUTH.isSiswa();
+    var isAdmin = window.OB_AUTH.isAdmin();
+
+    if (isSiswa) {
+      $('headerAuthLabel').textContent = user.nama.split(' ')[0] + ' (' + (user.tingkat || '') + ')';
+      $('bottomAuthLabel').textContent = 'Kartu';
+      $('heroBtnAkunLabel').textContent = 'Buka Kartu & Dashboard Siswa';
+    } else if (isAdmin) {
+      $('headerAuthLabel').textContent = 'Petugas';
+      $('bottomAuthLabel').textContent = 'Admin';
+      $('heroBtnAkunLabel').textContent = 'Panel Petugas';
+    } else {
+      $('headerAuthLabel').textContent = 'Masuk Siswa';
+      $('bottomAuthLabel').textContent = 'Masuk';
+      $('heroBtnAkunLabel').textContent = 'Masuk Akun Siswa & OPAC';
+    }
+
+    // OPAC Buku Cetak: Terkunci penuh sebelum login
+    $('opacLocked').classList.toggle('hide', logged);
+    $('opacUnlocked').classList.toggle('hide', !logged);
+    $('btnRefreshOpac').classList.toggle('hide', !logged);
+
+    // Portal Siswa & Admin
+    $('akun').classList.toggle('hide', !isSiswa);
+    $('adminLocked').classList.toggle('hide', isAdmin);
+    $('adminPanel').classList.toggle('hide', !isAdmin);
+    $('btnAdminLogout').classList.toggle('hide', !isAdmin);
+
+    // Toggle input password bila mode server NIS_PASSWORD
+    var needPass = _publicConfig.authSiswaMode === 'NIS_PASSWORD';
+    $('loginPassWrap').classList.toggle('hide', !needPass);
+    $('regPassWrap').classList.toggle('hide', !needPass);
+
+    if (logged) {
+      loadOpac(1);
+    }
+    if (isSiswa) {
+      loadStudentDashboard();
+    }
+    if (isAdmin) {
+      loadAdminDashboard();
+    }
+  }
+
+  function openAuthModal(tab) {
+    switchAuthTab(tab || 'siswa');
+    $('authModal').classList.add('open');
+  }
+
+  function closeAuthModal() {
+    $('authModal').classList.remove('open');
+  }
+
+  function switchAuthTab(tab) {
+    document.querySelectorAll('[data-authtab]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-authtab') === tab);
+    });
+    ['siswa', 'daftar', 'admin'].forEach(function (t) {
+      $('authTab-' + t).classList.toggle('hide', t !== tab);
+    });
+  }
+
+  function submitLoginSiswa() {
+    var nis = ($('loginNis').value || '').trim();
+    var tingkat = ($('loginTingkat').value || '').trim();
+    var password = ($('loginPass').value || '').trim();
+    if (!nis || !tingkat) {
+      toast('Masukkan NIS dan pilih Tingkat Kelas (Kelas 7 / 8 / 9).');
+      return;
+    }
+    var btn = $('btnSubmitLoginSiswa');
+    btn.disabled = true;
+    window.OB_API.call('loginSiswa', { nis: nis, tingkat: tingkat, password: password }, { skipAutoLogout: true })
+      .then(function (res) {
+        window.OB_AUTH.saveLocal(res.token, res.user);
+        closeAuthModal();
+        syncAuthUi();
+        toast(res.activatedNow ? 'Akun berhasil diaktivasi! Selamat datang, ' + res.user.nama : 'Selamat datang kembali, ' + res.user.nama);
+        navTo('akun');
+      })
+      .catch(function (err) {
+        toast(err.message || 'Gagal masuk akun siswa.');
+      })
+      .finally(function () {
+        btn.disabled = false;
+      });
+  }
+
+  function submitDaftarSiswa() {
+    var nis = ($('regNis').value || '').trim();
+    var nama = ($('regNama').value || '').trim();
+    var tingkat = ($('regTingkat').value || '').trim();
+    var kelas = ($('regKelas').value || '').trim();
+    var wa = ($('regWa').value || '').trim();
+    var password = ($('regPass').value || '').trim();
+    if (!nis || !nama || !tingkat) {
+      toast('NIS, Nama Lengkap, dan Tingkat Kelas wajib diisi.');
+      return;
+    }
+    var btn = $('btnSubmitDaftarSiswa');
+    btn.disabled = true;
+    window.OB_API.call('daftarSiswa', { nis: nis, nama: nama, tingkat: tingkat, kelas: kelas, wa: wa, password: password }, { skipAutoLogout: true })
+      .then(function (res) {
+        if (res.pendingApproval) {
+          toast(res.message);
+          closeAuthModal();
+          return;
+        }
+        window.OB_AUTH.saveLocal(res.token, res.user);
+        closeAuthModal();
+        syncAuthUi();
+        toast('Pendaftaran berhasil! Selamat datang, ' + res.user.nama);
+        navTo('akun');
+      })
+      .catch(function (err) {
+        toast(err.message || 'Pendaftaran gagal.');
+      })
+      .finally(function () {
+        btn.disabled = false;
+      });
+  }
+
+  function doAdminLogin(pin) {
+    if (!pin) {
+      toast('Masukkan PIN petugas.');
+      return;
+    }
+    window.OB_API.call('loginAdmin', { pin: pin }, { skipAutoLogout: true })
+      .then(function (res) {
+        window.OB_AUTH.saveLocal(res.token, res.user);
+        $('adminDefaultPinWarn').classList.toggle('hide', !res.pinDefaultWarning);
+        $('adminPinInput').value = '';
+        $('modalAdminPin').value = '';
+        closeAuthModal();
+        syncAuthUi();
+        toast('Berhasil masuk ke Portal Petugas.');
+        navTo('petugas');
+      })
+      .catch(function (err) {
+        toast(err.message || 'PIN petugas salah.');
+      });
+  }
+
+  function loginAdmin() {
+    doAdminLogin(($('adminPinInput').value || '').trim());
+  }
+
+  function loginAdminFromModal() {
+    doAdminLogin(($('modalAdminPin').value || '').trim());
+  }
+
+  function logout() {
+    var tok = window.OB_AUTH.getToken();
+    if (tok && window.OB_API.isConfigured()) {
+      window.OB_API.call('logout', { token: tok }, { skipAutoLogout: true }).catch(function () {});
+    }
+    window.OB_AUTH.clearSessionLocal();
+    _studentDashData = null;
+    _adminDashData = null;
+    syncAuthUi();
+    toast('Anda telah keluar dari akun.');
+  }
+
+  // === DATA PUBLIK: STATS, BACA ONLINE, BERITA, KARYA ===
+
+  function bootData() {
+    if (!window.OB_API.isConfigured()) {
+      renderNotConfiguredState();
+      return;
+    }
+
+    window.OB_API.call('getInitPublic', {}, { cacheKey: 'public:init' })
+      .then(function (d) {
+        _publicConfig = d.config || _publicConfig;
+        $('statBuku').textContent = String(d.stats.totalBuku);
+        $('statDigital').textContent = String(d.stats.totalDigital);
+        $('statAnggota').textContent = String(d.stats.totalAnggota);
+        $('statKarya').textContent = String(d.stats.karyaSiswa);
+        syncAuthUi();
+        loadDigital(1);
+        renderBerita(d.berita || []);
+        renderKarya(d.karya || []);
+      })
+      .catch(function (err) {
+        toast(err.message || 'Gagal memuat data perpustakaan.');
+      });
+
+    if (window.OB_AUTH.isLoggedIn()) {
+      window.OB_API.call('cekSesi', {}, { skipAutoLogout: true })
+        .then(function (res) {
+          if (!res.valid) {
+            window.OB_AUTH.clearSessionLocal();
+          } else {
+            window.OB_AUTH.saveLocal(window.OB_AUTH.getToken(), res.user);
+          }
+          syncAuthUi();
+        })
+        .catch(function () {});
+    }
+  }
+
+  function renderNotConfiguredState() {
+    $('digitalGrid').innerHTML = '<div class="panel" style="grid-column:1/-1"><strong>Menunggu Koneksi Server</strong><p style="margin:6px 0 0;color:var(--tx-mut);font-size:0.9rem">Koleksi Baca Online dari database Google Sheets akan tampil otomatis setelah URL API Web App GAS dipasang di <code>github/js/config.js</code> (atau di kotak kuning di atas).</p></div>';
+    $('beritaGrid').innerHTML = '<div class="panel" style="grid-column:1/-1;color:var(--tx-mut)">Berita &amp; agenda akan dimuat langsung dari sheet <code>Berita</code> setelah server terhubung.</div>';
+    $('karyaGrid').innerHTML = '<div class="panel" style="grid-column:1/-1;color:var(--tx-mut)">Karya siswa akan dimuat langsung dari sheet <code>KaryaSiswa</code> setelah server terhubung.</div>';
+  }
+
+  function refreshPublicContent() {
+    window.OB_API.clearCache('public:');
+    bootData();
+    toast('Memperbarui data publik...');
+  }
+
+  function debouncedSearchDigital() {
+    clearTimeout(_digTimer);
+    _digTimer = setTimeout(function () { loadDigital(1); }, 320);
+  }
+
+  function loadDigital(page, force) {
+    if (!window.OB_API.isConfigured()) return;
+    _digPage = page || 1;
+    var q = ($('digQuery').value || '').trim();
+    var kat = ($('digKategori').value || '').trim();
+    var tkt = ($('digTingkat').value || '').trim();
+    var cacheKey = 'public:dig:' + _digPage + '|' + q + '|' + kat + '|' + tkt;
+
+    $('digitalGrid').innerHTML = '<div style="grid-column:1/-1;color:var(--tx-mut)">Memuat koleksi baca online...</div>';
+    window.OB_API.call('getKoleksiDigital', { q: q, kategori: kat, tingkat: tkt, page: _digPage, limit: 8 }, { cacheKey: cacheKey, forceRefresh: !!force })
+      .then(function (res) {
+        renderDigitalGrid(res);
+      })
+      .catch(function (err) {
+        $('digitalGrid').innerHTML = '<div class="panel" style="grid-column:1/-1;color:var(--err)">' + esc(err.message) + '</div>';
+      });
+  }
+
+  function renderDigitalGrid(res) {
+    var items = (res && res.items) || [];
+    if (!items.length) {
+      $('digitalGrid').innerHTML = '<div class="panel" style="grid-column:1/-1;color:var(--tx-mut)">Belum ada koleksi baca online yang cocok dengan pencarian Anda.</div>';
+      $('digitalPager').innerHTML = '';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var b = items[i];
+      html += '<article class="card card-interactive">' +
+        '<div class="card-head-row">' +
+          '<span class="tag">' + esc(b.kategori) + '</span>' +
+          '<span class="tag tag-ok">' + esc(b.tingkat || 'Semua') + '</span>' +
+        '</div>' +
+        '<h3>' + esc(b.judul) + '</h3>' +
+        '<p>' + esc(b.deskripsi || 'Sumber bacaan digital resmi.') + '</p>' +
+        '<div class="card-footer">' +
+          '<small style="color:var(--tx-mut);font-weight:600">' + esc(b.sumber) + '</small>' +
+          '<a class="btn btn-sm" href="' + esc(b.link) + '" target="_blank" rel="noopener">' + iconSvg('book', 14) + '<span>Baca Online</span></a>' +
+        '</div>' +
+      '</article>';
+    }
+    $('digitalGrid').innerHTML = html;
+    $('digitalPager').innerHTML = buildPagerHtml(res, 'OB_APP.loadDigital');
+  }
+
+  function renderBerita(items) {
+    if (!items.length) {
+      $('beritaGrid').innerHTML = '<div class="panel" style="grid-column:1/-1;color:var(--tx-mut)">Belum ada berita atau agenda diterbitkan.</div>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var n = items[i];
+      html += '<article class="card">' +
+        '<div class="card-head-row">' +
+          '<span class="tag">' + esc(n.kategori) + '</span>' +
+          '<small style="color:var(--tx-mut)">' + esc(n.tanggal) + '</small>' +
+        '</div>' +
+        '<h3>' + esc(n.judul) + '</h3>' +
+        '<p>' + esc(n.ringkasan) + '</p>' +
+      '</article>';
+    }
+    $('beritaGrid').innerHTML = html;
+  }
+
+  function renderKarya(items) {
+    if (!items.length) {
+      $('karyaGrid').innerHTML = '<div class="panel" style="grid-column:1/-1;color:var(--tx-mut)">Belum ada karya siswa yang diterbitkan. Siswa yang sudah masuk akun dapat mengirim karya dari Portal Siswa.</div>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var k = items[i];
+      html += '<article class="card">' +
+        '<div class="card-head-row">' +
+          '<span class="tag">' + esc(k.jenis) + '</span>' +
+          '<small style="color:var(--tx-mut)">' + esc(k.tgl) + '</small>' +
+        '</div>' +
+        '<h3>' + esc(k.judul) + '</h3>' +
+        '<p>' + esc(k.isiRingkas) + '</p>' +
+        '<div class="card-footer">' +
+          '<small style="color:var(--pri);font-weight:700">' + esc(k.penulis) + '</small>' +
+          (k.link ? '<a class="btn btn-soft btn-sm" href="' + esc(k.link) + '" target="_blank" rel="noopener">Lihat Lampiran</a>' : '') +
+        '</div>' +
+      '</article>';
+    }
+    $('karyaGrid').innerHTML = html;
+  }
+
+  function buildPagerHtml(res, fnName) {
+    if (!res || res.totalPages <= 1) {
+      return '<span class="pager-info">Menampilkan ' + ((res && res.items.length) || 0) + ' dari ' + ((res && res.total) || 0) + ' data</span>';
+    }
+    var prevDis = res.page <= 1 ? ' disabled' : '';
+    var nextDis = res.page >= res.totalPages ? ' disabled' : '';
+    return '<span class="pager-info">Halaman ' + res.page + ' dari ' + res.totalPages + ' (' + res.total + ' data)</span>' +
+      '<div style="display:flex;gap:8px">' +
+        '<button class="btn btn-outline btn-sm" type="button"' + prevDis + ' onclick="' + fnName + '(' + (res.page - 1) + ')">Sebelumnya</button>' +
+        '<button class="btn btn-outline btn-sm" type="button"' + nextDis + ' onclick="' + fnName + '(' + (res.page + 1) + ')">Berikutnya</button>' +
+      '</div>';
+  }
+
+  // === KATALOG OPAC (KHUSUS LOGIN) ===
+
+  function debouncedSearchOpac() {
+    clearTimeout(_opacTimer);
+    _opacTimer = setTimeout(function () { loadOpac(1); }, 320);
+  }
+
+  function loadOpac(page, force) {
+    if (!window.OB_AUTH.isLoggedIn() || !window.OB_API.isConfigured()) return;
+    _opacPage = page || 1;
+    var q = ($('opacQuery').value || '').trim();
+    var kat = ($('opacKategori').value || '').trim();
+    var sedia = ($('opacTersedia').value || 'false');
+    var cacheKey = 'member:opac:' + _opacPage + '|' + q + '|' + kat + '|' + sedia;
+
+    $('opacGrid').innerHTML = '<div style="grid-column:1/-1;color:var(--tx-mut)">Memuat katalog OPAC...</div>';
+    window.OB_API.call('getKatalogBuku', { q: q, kategori: kat, tersediaSaja: sedia, page: _opacPage, limit: 12 }, { cacheKey: cacheKey, forceRefresh: !!force })
+      .then(function (res) {
+        renderOpacGrid(res);
+      })
+      .catch(function (err) {
+        $('opacGrid').innerHTML = '<div class="panel" style="grid-column:1/-1;color:var(--err)">' + esc(err.message) + '</div>';
+      });
+  }
+
+  function renderOpacGrid(res) {
+    var items = (res && res.items) || [];
+    if (!items.length) {
+      $('opacGrid').innerHTML = '<div class="panel" style="grid-column:1/-1;color:var(--tx-mut)">Tidak ditemukan koleksi buku cetak yang cocok.</div>';
+      $('opacPager').innerHTML = '';
+      return;
+    }
+
+    var isSiswa = window.OB_AUTH.isSiswa();
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var b = items[i];
+      var statusCls = b.tersedia ? 'tag-ok' : 'tag-err';
+      var statusTxt = b.tersedia ? ('Tersedia (' + b.sisaTersedia + ')') : 'Sedang Dipinjam';
+      var actions = '';
+      if (isSiswa) {
+        actions += '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.toggleFavorit(\'' + esc(b.id) + '\')" title="Simpan Favorit">' +
+          iconSvg(b.isFavorit ? 'heart-fill' : 'heart', 14) +
+          '<span>' + (b.isFavorit ? 'Favorit' : 'Simpan') + '</span></button>';
+        if (b.tersedia) {
+          actions += '<button class="btn btn-sm" type="button" onclick="OB_APP.bookingBuku(\'' + esc(b.id) + '\')">' + iconSvg('bookmark', 14) + '<span>Booking</span></button>';
+        }
+      }
+      if (b.linkBaca) {
+        actions += '<a class="btn btn-acc btn-sm" href="' + esc(b.linkBaca) + '" target="_blank" rel="noopener">Baca Online</a>';
+      }
+
+      html += '<article class="card card-interactive">' +
+        '<div class="card-head-row">' +
+          '<span class="tag">' + esc(b.kategori) + '</span>' +
+          '<span class="tag ' + statusCls + '">' + esc(statusTxt) + '</span>' +
+        '</div>' +
+        '<h3>' + esc(b.judul) + '</h3>' +
+        '<p>' + esc(b.pengarang || '-') + ' · ' + esc(b.penerbit || '-') + (b.tahun ? ' (' + esc(b.tahun) + ')' : '') + '</p>' +
+        '<div style="font-size:0.8rem;color:var(--tx-mut)">Kode: <strong>' + esc(b.id) + '</strong> · Rak: <strong>' + esc(b.lokasi || '-') + '</strong></div>' +
+        (b.ringkasan ? '<p style="font-size:0.82rem">' + esc(b.ringkasan) + '</p>' : '') +
+        '<div class="card-footer">' + actions + '</div>' +
+      '</article>';
+    }
+    $('opacGrid').innerHTML = html;
+    $('opacPager').innerHTML = buildPagerHtml(res, 'OB_APP.loadOpac');
+  }
+
+  function toggleFavorit(idBuku) {
+    window.OB_API.call('toggleFavorit', { idBuku: idBuku })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('member:');
+        loadOpac(_opacPage, true);
+        loadStudentDashboard(true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function bookingBuku(idBuku) {
+    if (!confirm('Booking buku kode ' + idBuku + '? Anda wajib mengambilnya di perpustakaan dalam 2 hari.')) return;
+    window.OB_API.call('buatBooking', { idBuku: idBuku })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('member:');
+        loadOpac(_opacPage, true);
+        loadStudentDashboard(true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  // === PORTAL SISWA & KARTU ANGGOTA DIGITAL ===
+
+  function loadStudentDashboard(force) {
+    if (!window.OB_AUTH.isSiswa() || !window.OB_API.isConfigured()) return;
+    window.OB_API.call('getDashboardSiswa', {}, { cacheKey: 'member:dash', forceRefresh: !!force })
+      .then(function (d) {
+        _studentDashData = d;
+        renderStudentDashboard(d);
+      })
+      .catch(function (err) {
+        toast(err.message);
+      });
+  }
+
+  function renderStudentDashboard(d) {
+    var p = d.profil;
+    var barcodeSvg = window.OB_AUTH.renderBarcodeSvg(p.nis);
+    $('studentIdCard').innerHTML =
+      '<div class="id-card-top">' +
+        '<div><small style="opacity:0.8;display:block;font-size:0.72rem">KARTU ANGGOTA DIGITAL</small><strong style="font-size:1rem">Omah Baca Spensago</strong></div>' +
+        '<span class="tag" style="background:rgba(255,255,255,0.2);color:#fff">' + esc(p.tingkat) + '</span>' +
+      '</div>' +
+      '<div style="font-size:1.22rem;font-weight:800;margin-bottom:10px">' + esc(p.nama) + '</div>' +
+      '<div class="id-card-meta">' +
+        '<div><small>NIS</small><strong>' + esc(p.nis) + '</strong></div>' +
+        '<div><small>Kelas</small><strong>' + esc(p.kelas || p.tingkat) + '</strong></div>' +
+        '<div><small>Status Akun</small><strong>' + esc(p.statusAkun) + '</strong></div>' +
+        '<div><small>Terdaftar Sejak</small><strong>' + esc(p.tglDaftar || '-') + '</strong></div>' +
+      '</div>' +
+      '<div class="id-card-barcode">' + barcodeSvg + '<span>' + esc(p.nis) + '</span></div>';
+
+    var bkgAktif = (d.booking || []).filter(function (x) { return x.status === 'Menunggu'; });
+    $('qDipinjam').textContent = String(d.pinjamanAktif.length);
+    $('qBooking').textContent = String(bkgAktif.length);
+    $('qSisa').textContent = String(d.kuota.sisa);
+
+    renderStudentTabPinjam(d);
+    renderStudentTabFavorit(d);
+    renderStudentTabUsulan(d);
+    renderStudentTabKarya(d);
+  }
+
+  function switchStudentTab(tab) {
+    document.querySelectorAll('[data-stab]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-stab') === tab);
+    });
+    ['pinjam', 'favorit', 'usulan', 'karya'].forEach(function (t) {
+      $('stab-' + t).classList.toggle('hide', t !== tab);
+    });
+  }
+
+  function renderStudentTabPinjam(d) {
+    var html = '<h3 style="margin:0 0 10px;font-size:1.02rem">Buku Sedang Dipinjam</h3>';
+    if (!d.pinjamanAktif.length) {
+      html += '<p style="color:var(--tx-mut);margin:0 0 18px">Anda tidak sedang meminjam buku cetak.</p>';
+    } else {
+      html += '<div class="table-wrap" style="margin-bottom:18px"><table class="data-table"><thead><tr><th>Kode</th><th>Judul Buku</th><th>Pinjam</th><th>Jatuh Tempo</th></tr></thead><tbody>';
+      d.pinjamanAktif.forEach(function (x) {
+        html += '<tr><td><strong>' + esc(x.idBuku) + '</strong></td><td>' + esc(x.judul) + '</td><td>' + esc(x.tglPinjam) + '</td><td>' +
+          '<span class="tag ' + (x.terlambat ? 'tag-err' : 'tag-ok') + '">' + esc(x.jatuhTempo) + (x.terlambat ? ' (Terlambat)' : '') + '</span></td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+
+    html += '<h3 style="margin:0 0 10px;font-size:1.02rem">Booking Pengambilan Buku</h3>';
+    if (!d.booking.length) {
+      html += '<p style="color:var(--tx-mut);margin:0 0 18px">Belum ada booking buku. Pilih buku di Katalog OPAC untuk membooking.</p>';
+    } else {
+      html += '<div class="table-wrap" style="margin-bottom:18px"><table class="data-table"><thead><tr><th>ID</th><th>Buku</th><th>Batas Ambil</th><th>Status</th><th></th></tr></thead><tbody>';
+      d.booking.forEach(function (b) {
+        html += '<tr><td>' + esc(b.id) + '</td><td>' + esc(b.judul) + '</td><td>' + esc(b.batasAmbil) + '</td><td><span class="tag">' + esc(b.status) + '</span></td><td>' +
+          (b.status === 'Menunggu' ? '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.batalBooking(\'' + esc(b.id) + '\')">Batal</button>' : '') +
+          '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+
+    html += '<h3 style="margin:0 0 10px;font-size:1.02rem">Riwayat Peminjaman Selesai</h3>';
+    if (!d.riwayatPinjam.length) {
+      html += '<p style="color:var(--tx-mut);margin:0">Belum ada riwayat peminjaman sebelumnya.</p>';
+    } else {
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Judul</th><th>Pinjam</th><th>Kembali</th><th>Status</th></tr></thead><tbody>';
+      d.riwayatPinjam.slice(0, 10).forEach(function (r) {
+        html += '<tr><td>' + esc(r.judul) + '</td><td>' + esc(r.tglPinjam) + '</td><td>' + esc(r.tglKembali) + '</td><td><span class="tag tag-ok">' + esc(r.status) + '</span></td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+    $('stab-pinjam').innerHTML = html;
+  }
+
+  function batalBooking(idBooking) {
+    window.OB_API.call('batalBooking', { idBooking: idBooking })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('member:');
+        loadStudentDashboard(true);
+        loadOpac(_opacPage, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function renderStudentTabFavorit(d) {
+    var html = '<h3 style="margin:0 0 10px;font-size:1.02rem">Daftar Buku Favorit Saya</h3>';
+    if (!d.favorit.length) {
+      html += '<p style="color:var(--tx-mut);margin:0">Belum ada buku favorit. Klik tombol Simpan pada kartu buku di Katalog OPAC.</p>';
+    } else {
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Kode</th><th>Judul Buku</th><th>Pengarang</th><th>Lokasi Rak</th><th>Aksi</th></tr></thead><tbody>';
+      d.favorit.forEach(function (f) {
+        html += '<tr><td><strong>' + esc(f.idBuku) + '</strong></td><td>' + esc(f.judul) + '</td><td>' + esc(f.pengarang) + '</td><td>' + esc(f.lokasi || '-') + '</td>' +
+          '<td style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" type="button" onclick="OB_APP.bookingBuku(\'' + esc(f.idBuku) + '\')">Booking</button>' +
+          '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.toggleFavorit(\'' + esc(f.idBuku) + '\')">Hapus</button></td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+    $('stab-favorit').innerHTML = html;
+  }
+
+  function renderStudentTabUsulan(d) {
+    var html = '<h3 style="margin:0 0 10px;font-size:1.02rem">Usulkan Buku Baru untuk Perpustakaan</h3>' +
+      '<div class="form-grid cols-2" style="margin-bottom:14px">' +
+        '<div><label class="field-label">Judul Buku Usulan</label><input id="uslJudul" placeholder="Judul buku yang diinginkan"></div>' +
+        '<div><label class="field-label">Pengarang / Penerbit</label><input id="uslPengarang" placeholder="Nama pengarang (opsional)"></div>' +
+      '</div>' +
+      '<div style="margin-bottom:12px"><label class="field-label">Alasan / Manfaat Usulan</label><textarea id="uslAlasan" rows="2" placeholder="Mengapa buku ini menarik atau bermanfaat?"></textarea></div>' +
+      '<button class="btn" type="button" onclick="OB_APP.submitUsulan()">Kirim Usulan Buku</button>' +
+      '<hr style="border:0;border-top:1px solid var(--bd);margin:18px 0">' +
+      '<h4 style="margin:0 0 10px">Riwayat Usulan Anda</h4>';
+
+    if (!d.usulan.length) {
+      html += '<p style="color:var(--tx-mut);margin:0">Anda belum pernah mengirim usulan buku.</p>';
+    } else {
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Judul</th><th>Tanggal</th><th>Status</th><th>Tanggapan Petugas</th></tr></thead><tbody>';
+      d.usulan.forEach(function (u) {
+        html += '<tr><td>' + esc(u.judul) + '</td><td>' + esc(u.tgl) + '</td><td><span class="tag">' + esc(u.status) + '</span></td><td>' + esc(u.tanggapan || '-') + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+    $('stab-usulan').innerHTML = html;
+  }
+
+  function submitUsulan() {
+    var judul = ($('uslJudul').value || '').trim();
+    var pengarang = ($('uslPengarang').value || '').trim();
+    var alasan = ($('uslAlasan').value || '').trim();
+    if (!judul) { toast('Judul buku usulan wajib diisi.'); return; }
+    window.OB_API.call('kirimUsulan', { judul: judul, pengarang: pengarang, alasan: alasan })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('member:dash');
+        loadStudentDashboard(true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function renderStudentTabKarya(d) {
+    var html = '<h3 style="margin:0 0 10px;font-size:1.02rem">Kirim Resensi, Puisi, atau Karya Tulis</h3>' +
+      '<div class="form-grid cols-2" style="margin-bottom:12px">' +
+        '<div><label class="field-label">Judul Karya / Resensi</label><input id="kryJudul" placeholder="Judul karya Anda"></div>' +
+        '<div><label class="field-label">Jenis Karya</label><select id="kryJenis"><option>Resensi Buku</option><option>Puisi</option><option>Cerpen</option><option>Artikel Literasi</option></select></div>' +
+      '</div>' +
+      '<div style="margin-bottom:12px"><label class="field-label">Isi Ringkas / Resensi</label><textarea id="kryIsi" rows="3" placeholder="Tulis ringkasan resensi atau karya Anda di sini..."></textarea></div>' +
+      '<div style="margin-bottom:12px"><label class="field-label">Tautan Google Docs / Drive (Opsional)</label><input id="kryLink" placeholder="https://..."></div>' +
+      '<button class="btn" type="button" onclick="OB_APP.submitKarya()">Kirim Karya Siswa</button>' +
+      '<hr style="border:0;border-top:1px solid var(--bd);margin:18px 0">' +
+      '<h4 style="margin:0 0 10px">Karya Saya</h4>';
+
+    if (!d.karya.length) {
+      html += '<p style="color:var(--tx-mut);margin:0">Belum ada karya yang dikirim.</p>';
+    } else {
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Judul</th><th>Jenis</th><th>Tanggal</th><th>Status</th></tr></thead><tbody>';
+      d.karya.forEach(function (k) {
+        html += '<tr><td>' + esc(k.judul) + '</td><td>' + esc(k.jenis) + '</td><td>' + esc(k.tgl) + '</td><td><span class="tag">' + esc(k.status) + '</span></td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+    $('stab-karya').innerHTML = html;
+  }
+
+  function submitKarya() {
+    var judul = ($('kryJudul').value || '').trim();
+    var jenis = ($('kryJenis').value || '').trim();
+    var isiRingkas = ($('kryIsi').value || '').trim();
+    var link = ($('kryLink').value || '').trim();
+    if (!judul) { toast('Judul karya wajib diisi.'); return; }
+    window.OB_API.call('kirimKarya', { judul: judul, jenis: jenis, isiRingkas: isiRingkas, link: link })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('member:dash');
+        loadStudentDashboard(true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  // === PORTAL PETUGAS / ADMIN + IMPORT EXCEL LANGSUNG ===
+
+  function loadAdminDashboard(force) {
+    if (!window.OB_AUTH.isAdmin() || !window.OB_API.isConfigured()) return;
+    window.OB_API.call('getAdminDashboard', {}, { cacheKey: 'admin:dash', forceRefresh: !!force })
+      .then(function (d) {
+        _adminDashData = d;
+        $('adminDefaultPinWarn').classList.toggle('hide', !d.pinDefaultWarning);
+        renderAdminSirkulasi();
+        renderAdminKatalogTab();
+        renderAdminAnggotaTab();
+        renderAdminModerasiTab();
+        renderAdminPengaturanTab(d);
+      })
+      .catch(function (err) {
+        toast(err.message);
+      });
+  }
+
+  function switchAdminTab(tab) {
+    document.querySelectorAll('[data-atab]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-atab') === tab);
+    });
+    ['sirkulasi', 'katalog', 'anggota', 'moderasi', 'pengaturan'].forEach(function (t) {
+      $('atab-' + t).classList.toggle('hide', t !== tab);
+    });
+  }
+
+  function renderAdminSirkulasi() {
+    $('atab-sirkulasi').innerHTML =
+      '<div class="panel" style="margin-bottom:16px">' +
+        '<h3 style="margin:0 0 12px">Catat Peminjaman Baru</h3>' +
+        '<div class="form-grid cols-3">' +
+          '<input id="admPjmBuku" placeholder="Kode Buku (mis. B001)">' +
+          '<input id="admPjmNis" placeholder="NIS Siswa">' +
+          '<button class="btn" type="button" onclick="OB_APP.adminPinjam()">Pinjamkan Buku</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel" style="margin-bottom:16px">' +
+        '<div class="sec-head" style="margin-bottom:12px">' +
+          '<h3 style="margin:0">Daftar Peminjaman</h3>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<input id="admPjmQ" placeholder="Cari buku / NIS / nama..." style="width:200px">' +
+            '<select id="admPjmStatus" style="width:150px" onchange="OB_APP.loadAdminPinjaman(1)"><option value="Dipinjam">Dipinjam</option><option value="">Semua Status</option><option value="Dikembalikan">Dikembalikan</option></select>' +
+            '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.loadAdminPinjaman(1,true)">Cari</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="admPjmTableWrap">Memuat data peminjaman...</div>' +
+      '</div>' +
+      '<div class="panel">' +
+        '<div class="sec-head" style="margin-bottom:12px">' +
+          '<h3 style="margin:0">Antrean Booking Siswa</h3>' +
+          '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.loadAdminBooking(true)">Segarkan</button>' +
+        '</div>' +
+        '<div id="admBkgWrap">Memuat antrean booking...</div>' +
+      '</div>';
+
+    loadAdminPinjaman(1);
+    loadAdminBooking();
+  }
+
+  function loadAdminPinjaman(page, force) {
+    _adminPinjamPage = page || 1;
+    var q = ($('admPjmQ') ? $('admPjmQ').value : '').trim();
+    var st = ($('admPjmStatus') ? $('admPjmStatus').value : 'Dipinjam');
+    window.OB_API.call('getAdminPinjaman', { q: q, status: st, page: _adminPinjamPage, limit: 15 }, { cacheKey: 'admin:pjm:' + _adminPinjamPage + '|' + q + '|' + st, forceRefresh: !!force })
+      .then(function (res) {
+        var rows = res.items || [];
+        if (!rows.length) {
+          $('admPjmTableWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Tidak ada data peminjaman sesuai filter.</p>';
+          return;
+        }
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Buku</th><th>Peminjam</th><th>Jatuh Tempo</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+        rows.forEach(function (r) {
+          html += '<tr>' +
+            '<td><strong>' + esc(r.id) + '</strong></td>' +
+            '<td>' + esc(r.judul) + ' <small>(' + esc(r.idBuku) + ')</small></td>' +
+            '<td>' + esc(r.peminjam) + '</td>' +
+            '<td><span class="tag ' + (r.terlambat ? 'tag-err' : '') + '">' + esc(r.jatuhTempo) + (r.terlambat ? ' Telat' : '') + '</span></td>' +
+            '<td>' + esc(r.status) + '</td>' +
+            '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+              (r.status === 'Dipinjam' ? '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminKembali(\'' + esc(r.id) + '\')">Kembali</button><button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminPerpanjang(\'' + esc(r.id) + '\')">+7 Hari</button>' : '-') +
+            '</td></tr>';
+        });
+        html += '</tbody></table></div>' + buildPagerHtml(res, 'OB_APP.loadAdminPinjaman');
+        $('admPjmTableWrap').innerHTML = html;
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function loadAdminBooking(force) {
+    window.OB_API.call('getAdminBooking', { page: 1, limit: 15 }, { cacheKey: 'admin:bkg', forceRefresh: !!force })
+      .then(function (res) {
+        var rows = (res.items || []).filter(function (b) { return b.status === 'Menunggu'; });
+        if (!rows.length) {
+          $('admBkgWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Tidak ada booking aktif yang menunggu diambil.</p>';
+          return;
+        }
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID Booking</th><th>Buku</th><th>Pemesan</th><th>Batas Ambil</th><th>Aksi</th></tr></thead><tbody>';
+        rows.forEach(function (b) {
+          html += '<tr><td>' + esc(b.id) + '</td><td>' + esc(b.judul) + ' (' + esc(b.idBuku) + ')</td><td>' + esc(b.pemesan) + '</td><td>' + esc(b.batasAmbil) + '</td>' +
+            '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+              '<button class="btn btn-sm" type="button" onclick="OB_APP.prosesBookingJadiPinjam(\'' + esc(b.idBuku) + '\',\'' + esc(b.nis) + '\')">Serahkan Buku</button>' +
+              '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminBatalBooking(\'' + esc(b.id) + '\')">Batal</button>' +
+            '</td></tr>';
+        });
+        html += '</tbody></table></div>';
+        $('admBkgWrap').innerHTML = html;
+      })
+      .catch(function () {});
+  }
+
+  function adminPinjam() {
+    var idBuku = ($('admPjmBuku').value || '').trim().toUpperCase();
+    var nis = ($('admPjmNis').value || '').trim();
+    window.OB_API.call('pinjamBuku', { idBuku: idBuku, nis: nis })
+      .then(function (res) {
+        toast(res.message);
+        $('admPjmBuku').value = '';
+        $('admPjmNis').value = '';
+        window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('member:');
+        loadAdminPinjaman(1, true);
+        loadAdminBooking(true);
+        loadOpac(_opacPage, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function prosesBookingJadiPinjam(idBuku, nis) {
+    window.OB_API.call('pinjamBuku', { idBuku: idBuku, nis: nis, catatan: 'Dari Booking Online' })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        loadAdminPinjaman(1, true);
+        loadAdminBooking(true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminBatalBooking(id) {
+    window.OB_API.call('batalBooking', { idBooking: id })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        loadAdminBooking(true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminKembali(id) {
+    window.OB_API.call('kembaliBuku', { idPinjam: id })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        loadAdminPinjaman(_adminPinjamPage, true);
+        loadOpac(_opacPage, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminPerpanjang(id) {
+    window.OB_API.call('perpanjangPinjam', { idPinjam: id })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        loadAdminPinjaman(_adminPinjamPage, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  // --- Admin Tab: Katalog & Koleksi Baca Online ---
+
+  function renderAdminKatalogTab() {
+    $('atab-katalog').innerHTML =
+      '<div class="form-grid cols-2" style="margin-bottom:16px">' +
+        '<div class="panel">' +
+          '<h3 style="margin:0 0 12px">Tambah / Perbarui Buku Cetak</h3>' +
+          '<div class="form-grid">' +
+            '<input id="admBkId" placeholder="Kode Buku (kosongkan = otomatis BK-YYYYMM-XXX)">' +
+            '<input id="admBkJudul" placeholder="Judul Buku *">' +
+            '<input id="admBkPengarang" placeholder="Pengarang">' +
+            '<div class="form-grid cols-2">' +
+              '<select id="admBkKat"><option>Fiksi</option><option>Nonfiksi</option><option>Pelajaran</option><option>Referensi</option><option>E-Book</option><option>Digital</option></select>' +
+              '<input id="admBkStok" type="number" min="1" value="1" placeholder="Stok">' +
+            '</div>' +
+            '<div class="form-grid cols-2">' +
+              '<input id="admBkPenerbit" placeholder="Penerbit">' +
+              '<input id="admBkTahun" type="number" placeholder="Tahun">' +
+            '</div>' +
+            '<div class="form-grid cols-2">' +
+              '<input id="admBkRak" placeholder="Lokasi Rak (mis. Rak A1)">' +
+              '<input id="admBkIsbn" placeholder="ISBN (opsional)">' +
+            '</div>' +
+            '<input id="admBkLink" placeholder="Link Baca Online E-Book (opsional)">' +
+            '<button class="btn" type="button" onclick="OB_APP.adminSimpanBuku()">Simpan Buku</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="panel">' +
+          '<h3 style="margin:0 0 12px">Tambah Koleksi Portal Baca Online (Publik)</h3>' +
+          '<div class="form-grid">' +
+            '<input id="admDigJudul" placeholder="Judul E-Book / Platform *">' +
+            '<div class="form-grid cols-2">' +
+              '<select id="admDigKat"><option>E-Book</option><option>Digital</option><option>Pelajaran</option><option>Referensi</option><option>Fiksi</option><option>Nonfiksi</option></select>' +
+              '<select id="admDigTingkat"><option>Semua</option><option>Kelas 7</option><option>Kelas 8</option><option>Kelas 9</option></select>' +
+            '</div>' +
+            '<input id="admDigLink" placeholder="URL Tautan Baca Online (https://...) *">' +
+            '<input id="admDigSumber" placeholder="Sumber / Penerbit (mis. Kemendikdasmen)">' +
+            '<textarea id="admDigDesk" rows="2" placeholder="Deskripsi singkat bacaan..."></textarea>' +
+            '<button class="btn btn-acc" type="button" onclick="OB_APP.adminSimpanDigital()">Simpan ke Portal Baca Online</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel" style="margin-bottom:16px">' +
+        '<div class="sec-head" style="margin-bottom:10px"><h3 style="margin:0">Kelola Daftar Buku Cetak</h3><button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.loadAdminKatalogList(1,true)">Segarkan</button></div>' +
+        '<div id="admKatListWrap">Memuat...</div>' +
+      '</div>' +
+      '<div class="panel">' +
+        '<div class="sec-head" style="margin-bottom:10px"><h3 style="margin:0">Kelola Koleksi Portal Baca Online</h3><button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.loadAdminDigitalList(true)">Segarkan</button></div>' +
+        '<div id="admDigListWrap">Memuat...</div>' +
+      '</div>';
+
+    loadAdminKatalogList(1);
+    loadAdminDigitalList();
+  }
+
+  function loadAdminKatalogList(page, force) {
+    _adminKatalogPage = page || 1;
+    window.OB_API.call('getKatalogBuku', { page: _adminKatalogPage, limit: 15 }, { cacheKey: 'admin:kat:' + _adminKatalogPage, forceRefresh: !!force })
+      .then(function (res) {
+        var items = res.items || [];
+        if (!items.length) {
+          $('admKatListWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Belum ada buku terdaftar.</p>';
+          return;
+        }
+        window._admLastBooks = items;
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>Kode</th><th>Judul</th><th>Kategori</th><th>Rak</th><th>Stok</th><th>Aksi</th></tr></thead><tbody>';
+        items.forEach(function (b, idx) {
+          html += '<tr><td><strong>' + esc(b.id) + '</strong></td><td>' + esc(b.judul) + '</td><td>' + esc(b.kategori) + '</td><td>' + esc(b.lokasi || '-') + '</td><td>' + esc(b.sisaTersedia) + '/' + esc(b.stok) + '</td>' +
+            '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+              '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminEditBuku(' + idx + ')">Edit</button>' +
+              '<button class="btn btn-danger btn-sm" type="button" onclick="OB_APP.adminHapusBuku(\'' + esc(b.id) + '\')">Hapus</button>' +
+            '</td></tr>';
+        });
+        html += '</tbody></table></div>' + buildPagerHtml(res, 'OB_APP.loadAdminKatalogList');
+        $('admKatListWrap').innerHTML = html;
+      })
+      .catch(function () {});
+  }
+
+  function adminEditBuku(idx) {
+    var b = (window._admLastBooks || [])[idx];
+    if (!b) return;
+    $('admBkId').value = b.id || '';
+    $('admBkJudul').value = b.judul || '';
+    $('admBkPengarang').value = b.pengarang || '';
+    $('admBkKat').value = b.kategori || 'Fiksi';
+    $('admBkStok').value = b.stok || 1;
+    $('admBkPenerbit').value = b.penerbit || '';
+    $('admBkTahun').value = b.tahun || '';
+    $('admBkRak').value = b.lokasi || '';
+    $('admBkIsbn').value = b.isbn || '';
+    $('admBkLink').value = b.linkBaca || '';
+    $('admBkJudul').focus();
+    toast('Data buku ' + b.id + ' dimuat ke form. Edit lalu klik Simpan Buku.');
+  }
+
+  function loadAdminDigitalList(force) {
+    window.OB_API.call('getKoleksiDigital', { page: 1, limit: 30 }, { cacheKey: 'admin:diglist', forceRefresh: !!force })
+      .then(function (res) {
+        var items = res.items || [];
+        if (!items.length) {
+          $('admDigListWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Belum ada koleksi baca online.</p>';
+          return;
+        }
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Judul</th><th>Kategori</th><th>Jenjang</th><th>Hapus</th></tr></thead><tbody>';
+        items.forEach(function (d) {
+          html += '<tr><td>' + esc(d.id) + '</td><td><strong>' + esc(d.judul) + '</strong></td><td>' + esc(d.kategori) + '</td><td>' + esc(d.tingkat) + '</td>' +
+            '<td><button class="btn btn-danger btn-sm" type="button" onclick="OB_APP.adminHapusDigital(\'' + esc(d.id) + '\')">Hapus</button></td></tr>';
+        });
+        html += '</tbody></table></div>';
+        $('admDigListWrap').innerHTML = html;
+      })
+      .catch(function () {});
+  }
+
+  function adminHapusDigital(id) {
+    if (!confirm('Hapus koleksi baca online ' + id + '?')) return;
+    window.OB_API.call('hapusDigital', { id: id })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('public:');
+        loadAdminDigitalList(true);
+        loadDigital(1, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminSimpanBuku() {
+    var payload = {
+      id: ($('admBkId').value || '').trim(),
+      judul: ($('admBkJudul').value || '').trim(),
+      pengarang: ($('admBkPengarang').value || '').trim(),
+      kategori: $('admBkKat').value,
+      stok: $('admBkStok').value,
+      penerbit: ($('admBkPenerbit').value || '').trim(),
+      tahun: ($('admBkTahun').value || '').trim(),
+      lokasi: ($('admBkRak').value || '').trim(),
+      isbn: ($('admBkIsbn').value || '').trim(),
+      linkBaca: ($('admBkLink').value || '').trim()
+    };
+    window.OB_API.call('simpanBuku', { buku: payload })
+      .then(function (res) {
+        toast(res.message);
+        $('admBkId').value = '';
+        $('admBkJudul').value = '';
+        window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('member:');
+        window.OB_API.clearCache('public:');
+        loadAdminKatalogList(1, true);
+        loadOpac(1, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminHapusBuku(id) {
+    if (!confirm('Hapus buku kode ' + id + '?')) return;
+    window.OB_API.call('hapusBuku', { id: id })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('member:');
+        loadAdminKatalogList(_adminKatalogPage, true);
+        loadOpac(1, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminSimpanDigital() {
+    var item = {
+      judul: ($('admDigJudul').value || '').trim(),
+      kategori: $('admDigKat').value,
+      tingkat: $('admDigTingkat').value,
+      link: ($('admDigLink').value || '').trim(),
+      sumber: ($('admDigSumber').value || '').trim(),
+      deskripsi: ($('admDigDesk').value || '').trim(),
+      aksesPublik: 'YA'
+    };
+    window.OB_API.call('simpanDigital', { item: item })
+      .then(function (res) {
+        toast(res.message);
+        $('admDigJudul').value = '';
+        $('admDigLink').value = '';
+        $('admDigDesk').value = '';
+        window.OB_API.clearCache('public:');
+        window.OB_API.clearCache('admin:diglist');
+        loadAdminDigitalList(true);
+        loadDigital(1, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  // --- Admin Tab: Anggota & Import Langsung Excel ---
+
+  function renderAdminAnggotaTab() {
+    $('atab-anggota').innerHTML =
+      '<div class="panel" style="margin-bottom:16px">' +
+        '<div class="sec-head" style="margin-bottom:10px">' +
+          '<div><h3 style="margin:0">Import Langsung Daftar Anggota dari Excel (.xlsx / .xls / .csv)</h3>' +
+          '<p style="margin:3px 0 0;font-size:0.85rem;color:var(--tx-mut)">Siswa yang diimpor otomatis menjadi anggota terdaftar (akses masuk via <strong>NIS + Tingkat Kelas 7/8/9</strong>).</p></div>' +
+          '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.downloadExcelTemplate()">Unduh Template CSV</button>' +
+        '</div>' +
+        '<div id="excelDropzone" class="dropzone" onclick="document.getElementById(\'excelFileInput\').click()">' +
+          '<input id="excelFileInput" type="file" accept=".xlsx,.xls,.csv" class="hide" onchange="OB_APP.handleExcelFile(this.files[0])">' +
+          '<div style="color:var(--pri-mid);margin-bottom:6px">' + iconSvg('upload', 28) + '</div>' +
+          '<strong>Klik untuk memilih file Excel / CSV, atau tarik file ke area ini</strong>' +
+          '<p style="margin:4px 0 0;font-size:0.82rem;color:var(--tx-mut)">Kolom yang dibaca: <code>NIS</code>, <code>Nama</code>, <code>Kelas</code> (mis. 7A/8B/9C), <code>Tingkat</code> (Kelas 7/8/9 — otomatis terdeteksi dari kolom Kelas jika kosong), <code>WA</code> (opsional).</p>' +
+        '</div>' +
+        '<div id="excelPreviewArea" class="hide" style="margin-top:16px"></div>' +
+      '</div>' +
+      '<div class="panel" style="margin-bottom:16px">' +
+        '<h3 style="margin:0 0 12px">Tambah Anggota Satuan</h3>' +
+        '<div class="form-grid cols-3">' +
+          '<input id="admAngNis" placeholder="NIS *">' +
+          '<input id="admAngNama" placeholder="Nama Lengkap *">' +
+          '<select id="admAngTingkat"><option value="Kelas 7">Kelas 7</option><option value="Kelas 8">Kelas 8</option><option value="Kelas 9">Kelas 9</option></select>' +
+          '<input id="admAngKelas" placeholder="Rombel / Kelas (mis. 7A)">' +
+          '<input id="admAngWa" placeholder="No. WA (opsional)">' +
+          '<button class="btn" type="button" onclick="OB_APP.adminSimpanAnggota()">Simpan Anggota</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel">' +
+        '<div class="sec-head" style="margin-bottom:12px">' +
+          '<h3 style="margin:0">Daftar Anggota Terdaftar</h3>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<input id="admAngQ" placeholder="Cari NIS / nama / kelas..." style="width:180px">' +
+            '<select id="admAngFilterTingkat" style="width:130px" onchange="OB_APP.loadAdminAnggota(1)"><option value="">Semua Tingkat</option><option>Kelas 7</option><option>Kelas 8</option><option>Kelas 9</option></select>' +
+            '<select id="admAngFilterStatus" style="width:145px" onchange="OB_APP.loadAdminAnggota(1)"><option value="">Semua Status</option><option value="Menunggu">Menunggu ACC</option><option value="BelumAktivasi">Belum Aktivasi</option><option value="Aktif">Aktif</option><option value="Nonaktif">Nonaktif</option></select>' +
+            '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.loadAdminAnggota(1,true)">Cari</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="admAngTableWrap">Memuat...</div>' +
+      '</div>';
+
+    var dz = $('excelDropzone');
+    if (dz) {
+      dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('drag-over'); });
+      dz.addEventListener('dragleave', function () { dz.classList.remove('drag-over'); });
+      dz.addEventListener('drop', function (e) {
+        e.preventDefault();
+        dz.classList.remove('drag-over');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleExcelFile(e.dataTransfer.files[0]);
+        }
+      });
+    }
+    loadAdminAnggota(1);
+  }
+
+  function downloadExcelTemplate() {
+    var csv = 'NIS,Nama,Kelas,Tingkat,WA\n20260701,Ahmad Fajar Pratama,7A,Kelas 7,081234567890\n20260801,Siti Nurhaliza,8B,Kelas 8,081234567891\n20260901,Budi Santoso,9C,Kelas 9,081234567892\n';
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'template-anggota-omah-baca-spensago.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function ensureSheetJsLoaded() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+      script.onload = function () { resolve(window.XLSX); };
+      script.onerror = function () { reject(new Error('Gagal memuat pembaca Excel (.xlsx). Gunakan format .csv atau periksa koneksi internet.')); };
+      document.head.appendChild(script);
+    });
+  }
+
+  function inferTingkatClient(val) {
+    var s = String(val || '').toUpperCase().replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    if (s.indexOf('7') > -1 || s.indexOf('VII ') === 0 || s === 'VII') return 'Kelas 7';
+    if (s.indexOf('8') > -1 || s.indexOf('VIII') > -1) return 'Kelas 8';
+    if (s.indexOf('9') > -1 || s.indexOf('IX') > -1) return 'Kelas 9';
+    return '';
+  }
+
+  function parseCsvFallback(text) {
+    var lines = String(text || '').replace(/\r/g, '').split('\n').filter(function (l) { return l.trim() !== ''; });
+    if (lines.length < 2) return [];
+    var sep = lines[0].indexOf(';') > -1 ? ';' : ',';
+    function splitRow(line) {
+      var res = [];
+      var cur = '';
+      var inQ = false;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line.charAt(i);
+        if (ch === '"') { inQ = !inQ; continue; }
+        if (ch === sep && !inQ) { res.push(cur.trim()); cur = ''; continue; }
+        cur += ch;
+      }
+      res.push(cur.trim());
+      return res;
+    }
+    var headers = splitRow(lines[0]);
+    var objs = [];
+    for (var r = 1; r < lines.length; r++) {
+      var cols = splitRow(lines[r]);
+      var obj = {};
+      for (var c = 0; c < headers.length; c++) {
+        obj[headers[c]] = cols[c] || '';
+      }
+      objs.push(obj);
+    }
+    return objs;
+  }
+
+  function normalizeImportedRows(rawList) {
+    var out = [];
+    rawList.forEach(function (row) {
+      var norm = {};
+      Object.keys(row).forEach(function (k) {
+        norm[String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '')] = String(row[k] === null || row[k] === undefined ? '' : row[k]).trim();
+      });
+      var nis = norm.nis || norm.nisn || norm.nomorinduk || norm.id || '';
+      var nama = norm.nama || norm.namalengkap || norm.namasiswa || norm.siswa || '';
+      var kelas = norm.kelas || norm.rombel || norm.kelassiswa || '';
+      var tingkat = inferTingkatClient(norm.tingkat || norm.jenjang || kelas);
+      var wa = norm.wa || norm.nowa || norm.hp || norm.nohp || norm.telepon || '';
+      if (!nis && !nama) return;
+      out.push({
+        nis: nis,
+        nama: nama,
+        kelas: kelas || tingkat,
+        tingkat: tingkat,
+        wa: wa,
+        valid: !!(nis && nama && tingkat)
+      });
+    });
+    return out;
+  }
+
+  function handleExcelFile(file) {
+    if (!file) return;
+    var name = (file.name || '').toLowerCase();
+    if (name.slice(-4) === '.csv') {
+      var readerCsv = new FileReader();
+      readerCsv.onload = function (ev) {
+        _excelParsedRows = normalizeImportedRows(parseCsvFallback(ev.target.result));
+        renderExcelPreview(file.name);
+      };
+      readerCsv.readAsText(file);
+      return;
+    }
+
+    toast('Membaca file Excel...');
+    ensureSheetJsLoaded()
+      .then(function (XLSX) {
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          var firstSheet = wb.Sheets[wb.SheetNames[0]];
+          var json = XLSX.utils.sheet_to_json(firstSheet, { defval: '', raw: false });
+          _excelParsedRows = normalizeImportedRows(json);
+          renderExcelPreview(file.name);
+        };
+        reader.readAsArrayBuffer(file);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function renderExcelPreview(fileName) {
+    var box = $('excelPreviewArea');
+    box.classList.remove('hide');
+    if (!_excelParsedRows.length) {
+      box.innerHTML = '<p style="color:var(--err)">Tidak ada baris siswa yang terbaca dari file ' + esc(fileName) + '. Pastikan kolom bernama NIS, Nama, Kelas/Tingkat.</p>';
+      return;
+    }
+    var validCount = _excelParsedRows.filter(function (x) { return x.valid; }).length;
+    var invalidCount = _excelParsedRows.length - validCount;
+
+    var html = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">' +
+      '<div><strong>Pratinjau: ' + esc(fileName) + '</strong> · <span class="tag tag-ok">' + validCount + ' valid</span> ' +
+      (invalidCount ? '<span class="tag tag-err">' + invalidCount + ' tidak lengkap</span>' : '') + '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+        '<select id="excelModeUpdate" style="width:auto"><option value="skip">Lewati NIS yang sudah ada</option><option value="update">Perbarui Nama/Kelas NIS lama</option></select>' +
+        '<button id="btnCommitExcel" class="btn btn-sm" type="button" onclick="OB_APP.commitExcelImport()">Impor ' + validCount + ' Siswa Sekarang</button>' +
+      '</div>' +
+    '</div>' +
+    '<div id="excelProgressWrap" class="hide" style="margin-bottom:10px">' +
+      '<div class="progress-track"><div id="excelProgressBar" class="progress-fill"></div></div>' +
+      '<small id="excelProgressText" style="color:var(--tx-mut)"></small>' +
+    '</div>' +
+    '<div class="table-wrap"><table class="data-table"><thead><tr><th>NIS</th><th>Nama</th><th>Kelas</th><th>Tingkat</th><th>Status Baris</th></tr></thead><tbody>';
+
+    _excelParsedRows.slice(0, 12).forEach(function (r) {
+      html += '<tr><td>' + esc(r.nis || '-') + '</td><td>' + esc(r.nama || '-') + '</td><td>' + esc(r.kelas || '-') + '</td><td>' + esc(r.tingkat || '-') + '</td>' +
+        '<td><span class="tag ' + (r.valid ? 'tag-ok' : 'tag-err') + '">' + (r.valid ? 'Siap Impor' : 'Perlu NIS/Nama/Tingkat 7-9') + '</span></td></tr>';
+    });
+    if (_excelParsedRows.length > 12) {
+      html += '<tr><td colspan="5" style="color:var(--tx-mut)">... dan ' + (_excelParsedRows.length - 12) + ' baris lainnya.</td></tr>';
+    }
+    html += '</tbody></table></div>';
+    box.innerHTML = html;
+  }
+
+  function commitExcelImport() {
+    var validRows = _excelParsedRows.filter(function (x) { return x.valid; });
+    if (!validRows.length) { toast('Tidak ada baris valid untuk diimpor.'); return; }
+    var modeUpdate = ($('excelModeUpdate') ? $('excelModeUpdate').value : 'skip');
+    var btn = $('btnCommitExcel');
+    btn.disabled = true;
+    $('excelProgressWrap').classList.remove('hide');
+
+    var batchSize = 150;
+    var batches = [];
+    for (var i = 0; i < validRows.length; i += batchSize) {
+      batches.push(validRows.slice(i, i + batchSize));
+    }
+
+    var totalIns = 0;
+    var totalUpd = 0;
+    var totalSkip = 0;
+    var idx = 0;
+
+    function runNext() {
+      if (idx >= batches.length) {
+        $('excelProgressBar').style.width = '100%';
+        $('excelProgressText').textContent = 'Selesai: +' + totalIns + ' siswa baru, ' + totalUpd + ' diperbarui, ' + totalSkip + ' dilewati.';
+        toast('Import selesai! +' + totalIns + ' siswa baru terdaftar otomatis.');
+        btn.disabled = false;
+        window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('public:');
+        loadAdminAnggota(1, true);
+        return;
+      }
+      var pct = Math.round(((idx + 0.3) / batches.length) * 100);
+      $('excelProgressBar').style.width = pct + '%';
+      $('excelProgressText').textContent = 'Mengimpor batch ' + (idx + 1) + ' dari ' + batches.length + '...';
+
+      window.OB_API.call('importAnggotaBatch', { rows: batches[idx], modeUpdate: modeUpdate })
+        .then(function (res) {
+          totalIns += res.inserted || 0;
+          totalUpd += res.updated || 0;
+          totalSkip += res.skipped || 0;
+          idx++;
+          runNext();
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          toast('Gagal pada batch ' + (idx + 1) + ': ' + err.message);
+        });
+    }
+    runNext();
+  }
+
+  function loadAdminAnggota(page, force) {
+    _adminAnggotaPage = page || 1;
+    var q = ($('admAngQ') ? $('admAngQ').value : '').trim();
+    var tkt = ($('admAngFilterTingkat') ? $('admAngFilterTingkat').value : '');
+    var st = ($('admAngFilterStatus') ? $('admAngFilterStatus').value : '');
+    var key = 'admin:ang:' + _adminAnggotaPage + '|' + q + '|' + tkt + '|' + st;
+
+    window.OB_API.call('getAdminAnggota', { q: q, tingkat: tkt, status: st, page: _adminAnggotaPage, limit: 20 }, { cacheKey: key, forceRefresh: !!force })
+      .then(function (res) {
+        var rows = res.items || [];
+        if (!rows.length) {
+          $('admAngTableWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Tidak ada anggota sesuai filter.</p>';
+          return;
+        }
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>NIS</th><th>Nama</th><th>Kelas / Tingkat</th><th>Status Akun</th><th>Aksi</th></tr></thead><tbody>';
+        rows.forEach(function (a) {
+          var badgeCls = a.statusAkun === 'Aktif' ? 'tag-ok' : (a.statusAkun === 'Menunggu' ? 'tag-warn' : (a.statusAkun === 'Nonaktif' ? 'tag-err' : ''));
+          html += '<tr>' +
+            '<td><strong>' + esc(a.nis) + '</strong></td>' +
+            '<td>' + esc(a.nama) + (a.wa ? '<br><small style="color:var(--tx-mut)">' + esc(a.wa) + '</small>' : '') + '</td>' +
+            '<td>' + esc(a.kelas) + ' · <span class="tag">' + esc(a.tingkat) + '</span></td>' +
+            '<td><span class="tag ' + badgeCls + '">' + esc(a.statusAkun) + '</span></td>' +
+            '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+              (a.statusAkun !== 'Aktif' ? '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'Aktif\',false)">Aktifkan</button>' : '') +
+              (a.statusAkun !== 'Nonaktif' ? '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'Nonaktif\',false)">Nonaktifkan</button>' : '') +
+              '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.adminUbahStatus(\'' + esc(a.nis) + '\',\'\',true)">Reset</button>' +
+            '</td></tr>';
+        });
+        html += '</tbody></table></div>' + buildPagerHtml(res, 'OB_APP.loadAdminAnggota');
+        $('admAngTableWrap').innerHTML = html;
+      })
+      .catch(function () {});
+  }
+
+  function adminSimpanAnggota() {
+    var payload = {
+      nis: ($('admAngNis').value || '').trim(),
+      nama: ($('admAngNama').value || '').trim(),
+      tingkat: $('admAngTingkat').value,
+      kelas: ($('admAngKelas').value || '').trim(),
+      wa: ($('admAngWa').value || '').trim(),
+      statusAkun: 'BelumAktivasi'
+    };
+    window.OB_API.call('simpanAnggota', { anggota: payload })
+      .then(function (res) {
+        toast(res.message);
+        $('admAngNis').value = '';
+        $('admAngNama').value = '';
+        window.OB_API.clearCache('admin:');
+        loadAdminAnggota(1, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminUbahStatus(nis, statusAkun, resetAktivasi) {
+    window.OB_API.call('ubahStatusAnggota', { nis: nis, statusAkun: statusAkun, resetAktivasi: !!resetAktivasi })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        loadAdminAnggota(_adminAnggotaPage, true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  // --- Admin Tab: Moderasi Usulan, Karya & Berita ---
+
+  function renderAdminModerasiTab() {
+    $('atab-moderasi').innerHTML =
+      '<div class="panel" style="margin-bottom:16px">' +
+        '<h3 style="margin:0 0 12px">Terbitkan Berita / Agenda Baru</h3>' +
+        '<div class="form-grid cols-2" style="margin-bottom:10px">' +
+          '<input id="admBrtJudul" placeholder="Judul Berita / Agenda *">' +
+          '<select id="admBrtKat"><option>Kegiatan</option><option>Lomba</option><option>Koleksi</option><option>Layanan</option></select>' +
+        '</div>' +
+        '<textarea id="admBrtRingkas" rows="2" placeholder="Ringkasan informasi..." style="margin-bottom:10px"></textarea>' +
+        '<button class="btn" type="button" onclick="OB_APP.adminSimpanBerita()">Terbitkan Berita</button>' +
+        '<div id="admBrtListWrap" style="margin-top:16px"></div>' +
+      '</div>' +
+      '<div class="panel" style="margin-bottom:16px">' +
+        '<h3 style="margin:0 0 10px">Moderasi Usulan Buku Siswa</h3>' +
+        '<div id="admUslWrap">Memuat...</div>' +
+      '</div>' +
+      '<div class="panel">' +
+        '<h3 style="margin:0 0 10px">Moderasi Karya Siswa</h3>' +
+        '<div id="admKryWrap">Memuat...</div>' +
+      '</div>';
+
+    loadAdminModerasiData();
+  }
+
+  function loadAdminModerasiData(force) {
+    window.OB_API.call('getBeritaPublik', { page: 1, limit: 20 }, { cacheKey: 'admin:brt', forceRefresh: !!force })
+      .then(function (res) {
+        var rows = res.items || [];
+        if (!rows.length) { $('admBrtListWrap').innerHTML = ''; return; }
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Judul</th><th>Kategori</th><th>Hapus</th></tr></thead><tbody>';
+        rows.forEach(function (b) {
+          html += '<tr><td>' + esc(b.id) + '</td><td>' + esc(b.judul) + '</td><td>' + esc(b.kategori) + '</td>' +
+            '<td><button class="btn btn-danger btn-sm" type="button" onclick="OB_APP.adminHapusBerita(\'' + esc(b.id) + '\')">Hapus</button></td></tr>';
+        });
+        html += '</tbody></table></div>';
+        $('admBrtListWrap').innerHTML = html;
+      })
+      .catch(function () {});
+
+    window.OB_API.call('getAdminUsulan', { page: 1, limit: 20 }, { cacheKey: 'admin:usl', forceRefresh: !!force })
+      .then(function (res) {
+        var rows = res.items || [];
+        if (!rows.length) { $('admUslWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Belum ada usulan buku.</p>'; return; }
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Pengusul</th><th>Judul Usulan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+        rows.forEach(function (u) {
+          html += '<tr><td>' + esc(u.id) + '</td><td>' + esc(u.pengusul) + '</td><td><strong>' + esc(u.judul) + '</strong><br><small>' + esc(u.alasan) + '</small></td><td><span class="tag">' + esc(u.status) + '</span></td>' +
+            '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+              '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminTanggapiUsulan(\'' + esc(u.id) + '\',\'Diterima\')">Terima</button>' +
+              '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminTanggapiUsulan(\'' + esc(u.id) + '\',\'Ditolak\')">Tolak</button>' +
+            '</td></tr>';
+        });
+        html += '</tbody></table></div>';
+        $('admUslWrap').innerHTML = html;
+      })
+      .catch(function () {});
+
+    window.OB_API.call('getAdminKarya', { page: 1, limit: 20 }, { cacheKey: 'admin:kry', forceRefresh: !!force })
+      .then(function (res) {
+        var rows = res.items || [];
+        if (!rows.length) { $('admKryWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Belum ada karya siswa.</p>'; return; }
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Penulis</th><th>Judul &amp; Jenis</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+        rows.forEach(function (k) {
+          html += '<tr><td>' + esc(k.id) + '</td><td>' + esc(k.penulis) + '</td><td><strong>' + esc(k.judul) + '</strong> (' + esc(k.jenis) + ')</td><td><span class="tag">' + esc(k.status) + '</span></td>' +
+            '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+              '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminModerasiKarya(\'' + esc(k.id) + '\',\'Terbit\')">Terbitkan</button>' +
+              '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminModerasiKarya(\'' + esc(k.id) + '\',\'Ditolak\')">Tolak</button>' +
+            '</td></tr>';
+        });
+        html += '</tbody></table></div>';
+        $('admKryWrap').innerHTML = html;
+      })
+      .catch(function () {});
+  }
+
+  function adminSimpanBerita() {
+    var judul = ($('admBrtJudul').value || '').trim();
+    var kategori = $('admBrtKat').value;
+    var ringkasan = ($('admBrtRingkas').value || '').trim();
+    window.OB_API.call('simpanBerita', { berita: { judul: judul, kategori: kategori, ringkasan: ringkasan } })
+      .then(function (res) {
+        toast(res.message);
+        $('admBrtJudul').value = '';
+        $('admBrtRingkas').value = '';
+        window.OB_API.clearCache('public:');
+        window.OB_API.clearCache('admin:brt');
+        loadAdminModerasiData(true);
+        refreshPublicContent();
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminHapusBerita(id) {
+    if (!confirm('Hapus berita ' + id + '?')) return;
+    window.OB_API.call('hapusBerita', { id: id })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('public:');
+        window.OB_API.clearCache('admin:brt');
+        loadAdminModerasiData(true);
+        refreshPublicContent();
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminTanggapiUsulan(id, status) {
+    var tanggapan = prompt('Catatan tanggapan untuk siswa (opsional):', status === 'Diterima' ? 'Usulan diterima untuk pengadaan berikutnya.' : '') || '';
+    window.OB_API.call('tanggapiUsulan', { id: id, status: status, tanggapan: tanggapan })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        loadAdminModerasiData(true);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminModerasiKarya(id, status) {
+    window.OB_API.call('moderasiKarya', { id: id, status: status })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('public:');
+        loadAdminModerasiData(true);
+        refreshPublicContent();
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  // --- Admin Tab: Pengaturan & Log ---
+
+  function renderAdminPengaturanTab(d) {
+    var cfg = d.config || {};
+    var logsHtml = (d.logs || []).map(function (l) {
+      return '<tr><td>' + esc(l.waktu) + '</td><td>' + esc(l.user) + '</td><td>' + esc(l.aktivitas) + '</td></tr>';
+    }).join('') || '<tr><td colspan="3">Belum ada log.</td></tr>';
+
+    $('atab-pengaturan').innerHTML =
+      '<div class="form-grid cols-2" style="margin-bottom:16px">' +
+        '<div class="panel">' +
+          '<h3 style="margin:0 0 12px">Pengaturan Sistem &amp; Akun Siswa</h3>' +
+          '<div class="form-grid">' +
+            '<div><label class="field-label">URL Portal GitHub Pages (APP_URL)</label><input id="cfgAppUrl" value="' + esc(cfg.appUrl || location.href.split('#')[0]) + '"></div>' +
+            '<div><label class="field-label">Mode Login Siswa</label><select id="cfgAuthMode">' +
+              '<option value="NIS_TINGKAT"' + (cfg.authSiswaMode === 'NIS_TINGKAT' ? ' selected' : '') + '>NIS + Tingkat Kelas 7/8/9 (Tanpa Password)</option>' +
+              '<option value="NIS_PASSWORD"' + (cfg.authSiswaMode === 'NIS_PASSWORD' ? ' selected' : '') + '>NIS + Tingkat + Password Pribadi</option>' +
+            '</select></div>' +
+            '<div><label class="field-label">Pendaftar Mandiri (NIS Belum di Excel)</label><select id="cfgAutoAktif">' +
+              '<option value="TIDAK"' + (cfg.autoAktifPendaftar !== 'YA' ? ' selected' : '') + '>Menunggu Persetujuan Petugas (Direkomendasikan)</option>' +
+              '<option value="YA"' + (cfg.autoAktifPendaftar === 'YA' ? ' selected' : '') + '>Langsung Aktif Otomatis</option>' +
+            '</select></div>' +
+            '<button class="btn" type="button" onclick="OB_APP.adminSimpanConfig()">Simpan Pengaturan</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="panel">' +
+          '<h3 style="margin:0 0 12px">Ganti PIN Petugas (Terenkripsi SHA-256)</h3>' +
+          '<div class="form-grid">' +
+            '<div><label class="field-label">PIN Lama</label><input id="admPinLama" type="password" placeholder="PIN saat ini"></div>' +
+            '<div><label class="field-label">PIN Baru (Minimal 6 karakter)</label><input id="admPinBaru" type="password" placeholder="PIN baru yang kuat"></div>' +
+            '<button class="btn btn-acc" type="button" onclick="OB_APP.adminGantiPin()">Perbarui PIN Petugas</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel">' +
+        '<h3 style="margin:0 0 10px">Log Aktivitas Terbaru</h3>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Waktu</th><th>Aktor</th><th>Aktivitas</th></tr></thead><tbody>' + logsHtml + '</tbody></table></div>' +
+      '</div>';
+  }
+
+  function adminSimpanConfig() {
+    var settings = {
+      appUrl: ($('cfgAppUrl').value || '').trim(),
+      authSiswaMode: $('cfgAuthMode').value,
+      autoAktifPendaftar: $('cfgAutoAktif').value
+    };
+    window.OB_API.call('updateConfigSettings', { settings: settings })
+      .then(function (res) {
+        _publicConfig = res.config || _publicConfig;
+        syncAuthUi();
+        toast(res.message);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminGantiPin() {
+    var pinLama = ($('admPinLama').value || '').trim();
+    var pinBaru = ($('admPinBaru').value || '').trim();
+    if (pinBaru.length < 6) { toast('PIN baru minimal 6 karakter.'); return; }
+    window.OB_API.call('gantiPinAdmin', { pinLama: pinLama, pinBaru: pinBaru })
+      .then(function (res) {
+        toast(res.message);
+        $('admPinLama').value = '';
+        $('admPinBaru').value = '';
+        $('adminDefaultPinWarn').classList.add('hide');
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  // === FAQ & CHATBOT PUSTAKU ===
+
+  function initFaqAndBot() {
+    var faqHtml = '';
+    FAQ_ITEMS.forEach(function (item) {
+      faqHtml += '<details class="faq-item"><summary><span>' + esc(item[0]) + '</span>' + iconSvg('chevron', 16) + '</summary><p>' + esc(item[1]) + '</p></details>';
+    });
+    $('faqList').innerHTML = faqHtml;
+
+    var qHtml = '';
+    Object.keys(BOT_ANSWERS).forEach(function (k) {
+      qHtml += '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.askBot(\'' + esc(k) + '\')">' + esc(k) + '</button>';
+    });
+    $('chatQuick').innerHTML = qHtml;
+  }
+
+  function toggleChat() {
+    $('chatBox').classList.toggle('open');
+  }
+
+  function askBot(key) {
+    var m = $('chatMsgs');
+    m.innerHTML += '<div class="chat-bubble-user">' + esc(key) + '</div>' +
+      '<div class="chat-bubble-bot">' + esc(BOT_ANSWERS[key] || '') + '</div>';
+    m.scrollTop = m.scrollHeight;
+  }
+
+  // === BOOTSTRAP ===
+
+  function init() {
+    if ($('footerYear')) $('footerYear').textContent = String(new Date().getFullYear());
+    initTheme();
+    initFaqAndBot();
+    checkApiBanner();
+    window.OB_PWA.init(updateInstallUi);
+    syncAuthUi();
+    bootData();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+
+  return {
+    toggleTheme: toggleTheme,
+    toggleDrawer: toggleDrawer,
+    navTo: navTo,
+    goToMemberOrAuth: goToMemberOrAuth,
+    handleInstallClick: handleInstallClick,
+    dismissInstallBanner: dismissInstallBanner,
+    saveQuickApiUrl: saveQuickApiUrl,
+    openAuthModal: openAuthModal,
+    closeAuthModal: closeAuthModal,
+    switchAuthTab: switchAuthTab,
+    submitLoginSiswa: submitLoginSiswa,
+    submitDaftarSiswa: submitDaftarSiswa,
+    loginAdmin: loginAdmin,
+    loginAdminFromModal: loginAdminFromModal,
+    logout: logout,
+    refreshPublicContent: refreshPublicContent,
+    debouncedSearchDigital: debouncedSearchDigital,
+    loadDigital: loadDigital,
+    debouncedSearchOpac: debouncedSearchOpac,
+    loadOpac: loadOpac,
+    toggleFavorit: toggleFavorit,
+    bookingBuku: bookingBuku,
+    batalBooking: batalBooking,
+    loadStudentDashboard: loadStudentDashboard,
+    switchStudentTab: switchStudentTab,
+    submitUsulan: submitUsulan,
+    submitKarya: submitKarya,
+    switchAdminTab: switchAdminTab,
+    loadAdminPinjaman: loadAdminPinjaman,
+    loadAdminBooking: loadAdminBooking,
+    adminPinjam: adminPinjam,
+    prosesBookingJadiPinjam: prosesBookingJadiPinjam,
+    adminBatalBooking: adminBatalBooking,
+    adminKembali: adminKembali,
+    adminPerpanjang: adminPerpanjang,
+    loadAdminKatalogList: loadAdminKatalogList,
+    adminEditBuku: adminEditBuku,
+    loadAdminDigitalList: loadAdminDigitalList,
+    adminHapusDigital: adminHapusDigital,
+    adminSimpanBuku: adminSimpanBuku,
+    adminHapusBuku: adminHapusBuku,
+    adminSimpanDigital: adminSimpanDigital,
+    downloadExcelTemplate: downloadExcelTemplate,
+    handleExcelFile: handleExcelFile,
+    commitExcelImport: commitExcelImport,
+    loadAdminAnggota: loadAdminAnggota,
+    adminSimpanAnggota: adminSimpanAnggota,
+    adminUbahStatus: adminUbahStatus,
+    adminSimpanBerita: adminSimpanBerita,
+    adminHapusBerita: adminHapusBerita,
+    adminTanggapiUsulan: adminTanggapiUsulan,
+    adminModerasiKarya: adminModerasiKarya,
+    adminSimpanConfig: adminSimpanConfig,
+    adminGantiPin: adminGantiPin,
+    toggleChat: toggleChat,
+    askBot: askBot
+  };
+})();

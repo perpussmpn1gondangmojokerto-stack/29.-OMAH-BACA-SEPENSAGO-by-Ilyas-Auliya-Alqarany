@@ -7,8 +7,8 @@
  */
 window.OB_CONFIG = {
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxuLEvjzGSDJ2gKtn6uanUOjo9Zrhl0h1OGwaqVEIozI7ClmV2AmmsmziIXC0kXNT9E/exec',
-  APP_VERSION: '2.2.0',
-  APP_UPDATE_NOTE: 'Perbaikan kolom Jabatan & WA Guru, notifikasi approve peminjaman 1-klik, Katalog Kartu Buku 7,5×12,5 cm, pengaturan pinjam 2–6 hari, serta statistik & diagram pengunjung.',
+  APP_VERSION: '2.2.1',
+  APP_UPDATE_NOTE: 'Notifikasi pendaftar anggota baru (Siswa & Guru/TU) dengan tombol 1-klik Approve dan badge antrean petugas.',
   APP_NAME: 'Omah Baca Spensago',
   SCHOOL_NAME: 'SMP Negeri 1 Gondang',
   DISTRICT: 'Kec. Gondang, Kab. Mojokerto, Jawa Timur',

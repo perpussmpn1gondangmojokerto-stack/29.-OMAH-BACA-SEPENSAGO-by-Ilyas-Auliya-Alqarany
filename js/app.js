@@ -13,6 +13,7 @@ window.OB_APP = (function () {
   var _lastOpacBooks = [];
   var _adminNotifTimer = null;
   var _prevPendingLoanCount = null;
+  var _prevPendingMemberCount = null;
   var _admLists = { siswa: [], guru: [] };
   var _excelParsedRows = [];
   var _guruParsedRows = [];
@@ -1627,6 +1628,7 @@ window.OB_APP = (function () {
     }
     if (!enable) {
       _prevPendingLoanCount = null;
+      _prevPendingMemberCount = null;
       return;
     }
     _adminNotifTimer = setInterval(function () {
@@ -1642,56 +1644,111 @@ window.OB_APP = (function () {
         _adminDashData = d;
         renderAdminNotifications(d);
         if (manual) {
-          var c = (d.pengajuanPinjam || []).length;
-          toast(c ? ('Ada ' + c + ' pengajuan peminjaman menunggu Approve.') : 'Belum ada pengajuan peminjaman baru.');
+          var cLoan = (d.pengajuanPinjam || []).length;
+          var cReg = (d.pendaftarBaru || []).length;
+          if (cLoan || cReg) {
+            toast('Notifikasi aktif: ' + cReg + ' pendaftar baru & ' + cLoan + ' pengajuan pinjam menunggu Approve.');
+          } else {
+            toast('Belum ada pendaftar baru atau pengajuan peminjaman baru.');
+          }
         }
       })
       .catch(function () {});
   }
 
+  function setTabBadgeCount(elId, n) {
+    var el = $(elId);
+    if (!el) return;
+    var val = Math.max(0, parseInt(n, 10) || 0);
+    el.textContent = String(val);
+    el.classList.toggle('hide', val === 0);
+  }
+
   function renderAdminNotifications(d) {
     var reqs = (d && d.pengajuanPinjam) || [];
+    var regs = (d && d.pendaftarBaru) || [];
     var ant = (d && d.antrean) || {};
-    var badge = $('admSirkulasiBadge');
-    if (badge) {
-      badge.textContent = String(reqs.length);
-      badge.classList.toggle('hide', reqs.length === 0);
-    }
+
+    var pendingSiswaCnt = ant.pendingSiswaOnly !== undefined
+      ? ant.pendingSiswaOnly
+      : regs.filter(function (x) { return x.role !== 'Guru'; }).length;
+    var pendingGuruCnt = ant.pendingGuruOnly !== undefined
+      ? ant.pendingGuruOnly
+      : regs.filter(function (x) { return x.role === 'Guru'; }).length;
+
+    setTabBadgeCount('admSirkulasiBadge', reqs.length);
+    setTabBadgeCount('admSiswaBadge', pendingSiswaCnt);
+    setTabBadgeCount('admGuruBadge', pendingGuruCnt);
+
     if (_prevPendingLoanCount !== null && reqs.length > _prevPendingLoanCount) {
       toast('Notifikasi: Ada ' + reqs.length + ' pengajuan peminjaman baru menunggu Approve!');
     }
+    if (_prevPendingMemberCount !== null && regs.length > _prevPendingMemberCount) {
+      toast('Notifikasi: Ada ' + regs.length + ' pendaftar anggota baru menunggu Approve!');
+    }
     _prevPendingLoanCount = reqs.length;
+    _prevPendingMemberCount = regs.length;
 
     var box = $('adminNotifWrap');
     if (!box) return;
-    if (!reqs.length && !(ant.pendingSiswa > 0)) {
+    if (!reqs.length && !regs.length) {
       box.classList.add('hide');
       box.innerHTML = '';
       return;
     }
     box.classList.remove('hide');
-    var listHtml = '';
-    reqs.slice(0, 8).forEach(function (req) {
-      var roleTag = req.role === 'Guru' ? '<span class="tag tag-warn">Guru/TU</span>' : '<span class="tag">Siswa</span>';
-      listHtml += '<div class="notif-item">' +
-        '<div style="min-width:220px;flex:1">' +
-          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + roleTag + ' <strong>' + esc(req.namaPeminjam) + '</strong> <small style="color:var(--tx-mut)">(' + esc(req.kelasJabatan || req.nis) + ')</small></div>' +
-          '<div style="font-size:0.86rem;margin-top:3px">Mengajukan pinjam: <strong>' + esc(req.judul) + '</strong> <small>(' + esc(req.idBuku) + ' · ' + esc(req.tglBooking) + ')</small></div>' +
-        '</div>' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-          '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.prosesBookingJadiPinjam(\'' + esc(req.idBuku) + '\',\'' + esc(req.nis) + '\')">Approve Pinjam</button>' +
-          '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminBatalBooking(\'' + esc(req.id) + '\')">Tolak</button>' +
-        '</div>' +
-      '</div>';
-    });
+
+    var regListHtml = '';
+    if (regs.length) {
+      regListHtml += '<div style="margin-top:12px;font-size:0.84rem;font-weight:700;color:var(--pri)">Pendaftar Anggota Baru (' + regs.length + ')</div><div class="notif-list">';
+      regs.slice(0, 10).forEach(function (reg) {
+        var isGr = reg.role === 'Guru';
+        var roleTag = isGr ? '<span class="tag tag-warn">Guru/TU</span>' : '<span class="tag">Siswa</span>';
+        var idLbl = isGr ? 'NIP/ID' : 'NIS';
+        regListHtml += '<div class="notif-item">' +
+          '<div style="min-width:220px;flex:1">' +
+            '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + roleTag + ' <strong>' + esc(reg.nama) + '</strong> <small style="color:var(--tx-mut)">(' + idLbl + ': ' + esc(reg.nis) + ' · ' + esc(reg.kelasJabatan || reg.tingkat) + ')</small></div>' +
+            '<div style="font-size:0.82rem;color:var(--tx-mut);margin-top:3px">' + (reg.wa ? ('WA: ' + esc(reg.wa) + ' · ') : '') + 'Daftar: ' + esc(reg.tglDaftar || '-') + '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminApprovePendaftar(\'' + esc(reg.nis) + '\')">Approve (Aktifkan)</button>' +
+            '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminRejectPendaftar(\'' + esc(reg.nis) + '\',\'' + esc(reg.nama) + '\')">Tolak</button>' +
+          '</div>' +
+        '</div>';
+      });
+      regListHtml += '</div>';
+    }
+
+    var loanListHtml = '';
+    if (reqs.length) {
+      loanListHtml += '<div style="margin-top:12px;font-size:0.84rem;font-weight:700;color:var(--pri)">Pengajuan Peminjaman Buku (' + reqs.length + ')</div><div class="notif-list">';
+      reqs.slice(0, 10).forEach(function (req) {
+        var roleTag = req.role === 'Guru' ? '<span class="tag tag-warn">Guru/TU</span>' : '<span class="tag">Siswa</span>';
+        loanListHtml += '<div class="notif-item">' +
+          '<div style="min-width:220px;flex:1">' +
+            '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + roleTag + ' <strong>' + esc(req.namaPeminjam) + '</strong> <small style="color:var(--tx-mut)">(' + esc(req.kelasJabatan || req.nis) + ')</small></div>' +
+            '<div style="font-size:0.86rem;margin-top:3px">Mengajukan pinjam: <strong>' + esc(req.judul) + '</strong> <small>(' + esc(req.idBuku) + ' · ' + esc(req.tglBooking) + ')</small></div>' +
+          '</div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.prosesBookingJadiPinjam(\'' + esc(req.idBuku) + '\',\'' + esc(req.nis) + '\')">Approve Pinjam</button>' +
+            '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminBatalBooking(\'' + esc(req.id) + '\')">Tolak</button>' +
+          '</div>' +
+        '</div>';
+      });
+      loanListHtml += '</div>';
+    }
+
+    var summaryParts = [];
+    if (regs.length) summaryParts.push(regs.length + ' pendaftar baru');
+    if (reqs.length) summaryParts.push(reqs.length + ' pengajuan pinjam');
 
     box.innerHTML = '<div class="notif-panel">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
-        '<div><strong style="color:var(--pri)">Notifikasi Petugas: ' + reqs.length + ' Pengajuan Peminjaman Baru</strong>' +
-        (ant.pendingSiswa > 0 ? '<div style="font-size:0.82rem;color:var(--tx-mut);margin-top:2px">Juga terdapat <strong>' + ant.pendingSiswa + '</strong> pendaftar akun baru menunggu ACC di tab Siswa / Guru &amp; TU.</div>' : '') + '</div>' +
+        '<div><strong style="color:var(--pri)">Notifikasi Petugas: ' + summaryParts.join(' · ') + ' menunggu persetujuan</strong></div>' +
         '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.refreshAdminNotifs(true)">Cek Notifikasi</button>' +
       '</div>' +
-      (listHtml ? '<div class="notif-list">' + listHtml + '</div>' : '') +
+      regListHtml +
+      loanListHtml +
     '</div>';
   }
 
@@ -2675,10 +2732,21 @@ window.OB_APP = (function () {
       .then(function (res) {
         toast(res.message);
         window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('public:');
         loadAdminAnggota(_adminAnggotaPage, true);
         loadAdminGuru(_adminGuruPage, true);
+        refreshAdminNotifs(false);
       })
       .catch(function (err) { toast(err.message); });
+  }
+
+  function adminApprovePendaftar(nis) {
+    adminUbahStatus(nis, 'Aktif', false);
+  }
+
+  function adminRejectPendaftar(nis, nama) {
+    if (!confirm('Tolak / nonaktifkan pendaftaran "' + (nama || nis) + '" (' + nis + ')?')) return;
+    adminUbahStatus(nis, 'Nonaktif', false);
   }
 
   function toggleEditRoleFields() {
@@ -3103,6 +3171,8 @@ window.OB_APP = (function () {
     commitGuruExcelImport: commitGuruExcelImport,
     adminSimpanGuru: adminSimpanGuru,
     adminUbahStatus: adminUbahStatus,
+    adminApprovePendaftar: adminApprovePendaftar,
+    adminRejectPendaftar: adminRejectPendaftar,
     toggleEditRoleFields: toggleEditRoleFields,
     openEditMember: openEditMember,
     closeEditMember: closeEditMember,

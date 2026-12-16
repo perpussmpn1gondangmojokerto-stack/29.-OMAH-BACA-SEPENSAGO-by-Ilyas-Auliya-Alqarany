@@ -535,10 +535,17 @@ section.alt {
   gap: 12px;
 }
 
-@media (min-width: 780px) {
+.stat-card-span {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 900px) {
   .stats-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .stat-card-span {
+    grid-column: auto;
   }
 }
 
@@ -989,6 +996,9 @@ table.data-table tbody tr:hover {
   }
   .form-grid.cols-3 {
     grid-template-columns: 1fr 1fr 1fr;
+  }
+  .form-grid.cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -1624,6 +1634,307 @@ footer.site-footer a:hover {
 
 .print-card-codes svg {
   display: block;
+}
+
+/* Diagram Statistik Halaman Utama */
+.chart-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+@media (min-width: 860px) {
+  .chart-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.chart-panel {
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.chart-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--pri);
+}
+
+.chart-head small {
+  color: var(--tx-mut);
+  font-size: 0.8rem;
+}
+
+.chart-donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.chart-legend {
+  flex: 1;
+  min-width: 190px;
+  display: grid;
+  gap: 8px;
+}
+
+.legend-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.legend-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: inline-block;
+  margin-right: 7px;
+  flex-shrink: 0;
+}
+
+.chart-bar-box {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.chart-mini-bars {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--bd);
+}
+
+.mini-bar-row {
+  display: grid;
+  grid-template-columns: 74px 1fr 38px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.mini-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+
+.mini-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+/* Notifikasi Peminjaman Petugas */
+.notif-panel {
+  border: 1.5px solid rgba(21, 101, 216, 0.38);
+  background: var(--pri-soft);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+
+.notif-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.notif-item {
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 5px;
+  border-radius: 999px;
+  background: var(--err);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+/* Katalog Kartu Perpustakaan Standar 7.5 x 12.5 cm (UI KATALOG DIGITAL) */
+.lib-cat-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 780px) {
+  .lib-cat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lib-cat-wrap {
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lib-cat-card {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1.5px solid #334155;
+  padding: 12px 14px;
+  min-height: 215px;
+  font-family: "Courier New", ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: inset 0 0 0 2px #f8fafc;
+}
+
+.lib-cat-top {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.lib-cat-call {
+  font-weight: 700;
+  font-size: 0.8rem;
+  line-height: 1.25;
+  color: #0f172a;
+}
+
+.lib-cat-author {
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 0.84rem;
+  letter-spacing: 0.02em;
+  margin-bottom: 3px;
+}
+
+.lib-cat-indent {
+  padding-left: 14px;
+}
+
+.lib-cat-isbn {
+  margin: 8px 0 6px;
+  padding-left: 66px;
+  font-weight: 700;
+}
+
+.lib-cat-tracings {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-left: 66px;
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 6px;
+  font-size: 0.75rem;
+}
+
+.lib-cat-meta-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--tx-mut);
+}
+
+.print-libcat-grid-1 {
+  display: grid;
+  grid-template-columns: 125mm;
+  gap: 5mm;
+  justify-content: center;
+  align-content: start;
+  flex: 1;
+}
+
+.print-libcat-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 125mm);
+  gap: 5mm 6mm;
+  justify-content: center;
+  align-content: start;
+  flex: 1;
+}
+
+.print-libcat-card {
+  width: 125mm;
+  height: 75mm;
+  overflow: hidden;
+  background: #ffffff;
+  color: #0f172a;
+  border: 0.4mm solid #334155;
+  outline: 0.2mm dashed #94a3b8;
+  outline-offset: 0.6mm;
+  padding: 4.2mm 5mm;
+  box-sizing: border-box;
+  font-family: "Times New Roman", Georgia, serif;
+  font-size: 8.6pt;
+  line-height: 1.3;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  break-inside: avoid;
+}
+
+.print-libcat-card .lib-cat-top {
+  grid-template-columns: 16mm minmax(0, 1fr);
+  gap: 3mm;
+}
+
+.print-libcat-card .lib-cat-call {
+  font-size: 8.5pt;
+}
+
+.print-libcat-card .lib-cat-author {
+  font-size: 9pt;
+}
+
+.print-libcat-card .lib-cat-isbn {
+  padding-left: 19mm;
+  margin: 2.5mm 0 1.5mm;
+}
+
+.print-libcat-card .lib-cat-tracings {
+  padding-left: 19mm;
+  padding-top: 1.5mm;
+  font-size: 8pt;
 }
 
 @media print {

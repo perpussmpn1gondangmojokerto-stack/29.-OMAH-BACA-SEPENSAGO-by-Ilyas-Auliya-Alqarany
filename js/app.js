@@ -4,10 +4,15 @@
  * backend search/pagination, dan client-side in-memory caching.
  */
 window.OB_APP = (function () {
-  var _publicConfig = { authSiswaMode: 'NIS_TINGKAT', autoAktifPendaftar: 'TIDAK' };
+  var _publicConfig = { authSiswaMode: 'NIS_TINGKAT', autoAktifPendaftar: 'TIDAK', hariPinjam: 5 };
   var _studentDashData = null;
   var _adminDashData = null;
   var _previewCardMember = null;
+  var _previewCatalogBook = null;
+  var _opacViewMode = 'card';
+  var _lastOpacBooks = [];
+  var _adminNotifTimer = null;
+  var _prevPendingLoanCount = null;
   var _admLists = { siswa: [], guru: [] };
   var _excelParsedRows = [];
   var _guruParsedRows = [];
@@ -25,7 +30,7 @@ window.OB_APP = (function () {
     ['Bagaimana cara masuk Siswa dan Guru/TU?', 'Siswa masuk lewat tab Siswa menggunakan NIS + Tingkat Kelas (Kelas 7 / 8 / 9). Guru & TU masuk lewat tab Guru / TU memakai NIP + 4 angka terakhir NIP (atau Nama Lengkap + password 1234 bagi yang tidak punya NIP). Guru/TU bisa mengubah password kapan saja di dashboard akunnya.'],
     ['Bagaimana jika NIS atau data Guru belum terdaftar di Excel?', 'Pilih tab Daftar Baru pada jendela login, pilih jenis keanggotaan (Siswa atau Guru/TU), isi data diri lalu tunggu persetujuan petugas perpustakaan.'],
     ['Bagaimana cara memasang aplikasi di HP Android, iOS, Tablet, atau Laptop?', 'Di Android/Laptop (Chrome atau Edge), klik tombol Pasang Aplikasi yang muncul di bagian atas. Di iPhone atau iPad (Safari), ketuk ikon Bagikan (Share) lalu pilih Tambahkan ke Layar Utama (Add to Home Screen).'],
-    ['Berapa batas jumlah buku dan lama peminjaman untuk Siswa dan Guru?', 'Ketentuan keanggotaan Siswa dan Guru sama: maksimal meminjam 2 buku cetak selama 7 hari dan dapat diperpanjang 1 kali melalui petugas perpustakaan.']
+    ['Berapa batas jumlah buku dan lama peminjaman untuk Siswa dan Guru?', 'Ketentuan keanggotaan Siswa dan Guru sama: maksimal meminjam 2 buku cetak dengan durasi pinjam sesuai pengaturan perpustakaan (2-6 hari) dan dapat diperpanjang 1 kali melalui petugas.']
   ];
 
   var BOT_ANSWERS = {
@@ -285,6 +290,7 @@ window.OB_APP = (function () {
     $('opacLocked').classList.toggle('hide', logged);
     $('opacUnlocked').classList.toggle('hide', !logged);
     $('btnRefreshOpac').classList.toggle('hide', !logged);
+    if ($('btnOpacViewToggle')) $('btnOpacViewToggle').classList.toggle('hide', !logged);
 
     // Portal Anggota (Siswa & Guru) & Admin
     $('akun').classList.toggle('hide', !isMember);
@@ -297,6 +303,7 @@ window.OB_APP = (function () {
     var needPass = _publicConfig.authSiswaMode === 'NIS_PASSWORD';
     $('loginPassWrap').classList.toggle('hide', !needPass);
     $('regPassWrap').classList.toggle('hide', !needPass);
+    if ($('rulesLoanDays')) $('rulesLoanDays').textContent = String(_publicConfig.hariPinjam || 5);
 
     if (logged) {
       loadOpac(1);
@@ -306,6 +313,9 @@ window.OB_APP = (function () {
     }
     if (isAdmin) {
       loadAdminDashboard();
+      startAdminNotifPoll(true);
+    } else {
+      startAdminNotifPoll(false);
     }
   }
 
@@ -381,6 +391,7 @@ window.OB_APP = (function () {
         window.OB_AUTH.saveLocal(res.token, res.user);
         closeAuthModal();
         syncAuthUi();
+        trackVisitIfNeeded(true);
         toast('Pendaftaran Guru/TU berhasil! Selamat datang, ' + res.user.nama);
         navTo('akun');
       })
@@ -423,6 +434,7 @@ window.OB_APP = (function () {
         window.OB_AUTH.saveLocal(res.token, res.user);
         closeAuthModal();
         syncAuthUi();
+        trackVisitIfNeeded(true);
         toast(res.activatedNow ? 'Akun berhasil diaktivasi! Selamat datang, ' + res.user.nama : 'Selamat datang kembali, ' + res.user.nama);
         navTo('akun');
       })
@@ -457,6 +469,7 @@ window.OB_APP = (function () {
         window.OB_AUTH.saveLocal(res.token, res.user);
         closeAuthModal();
         syncAuthUi();
+        trackVisitIfNeeded(true);
         toast('Pendaftaran berhasil! Selamat datang, ' + res.user.nama);
         navTo('akun');
       })
@@ -520,14 +533,17 @@ window.OB_APP = (function () {
     window.OB_API.call('getInitPublic', {}, { cacheKey: 'public:init' })
       .then(function (d) {
         _publicConfig = d.config || _publicConfig;
-        $('statBuku').textContent = String(d.stats.totalBuku);
-        $('statDigital').textContent = String(d.stats.totalDigital);
-        $('statAnggota').textContent = String(d.stats.totalAnggota);
-        $('statKarya').textContent = String(d.stats.karyaSiswa);
+        $('statBuku').textContent = String(d.stats.totalBuku || 0);
+        $('statDigital').textContent = String(d.stats.totalDigital || 0);
+        $('statAnggota').textContent = String(d.stats.totalAnggota || 0);
+        $('statKarya').textContent = String(d.stats.karyaSiswa || 0);
+        if ($('statPengunjung')) $('statPengunjung').textContent = String(d.stats.totalPengunjung || 0);
+        renderHomeCharts(d.charts);
         syncAuthUi();
         loadDigital(1);
         renderBerita(d.berita || []);
         renderKarya(d.karya || []);
+        trackVisitIfNeeded(false);
       })
       .catch(function (err) {
         toast(err.message || 'Gagal memuat data perpustakaan.');
@@ -545,6 +561,121 @@ window.OB_APP = (function () {
         })
         .catch(function () {});
     }
+  }
+
+  function trackVisitIfNeeded(fromLogin) {
+    if (!window.OB_API.isConfigured()) return;
+    var u = window.OB_AUTH.getUser();
+    var roleKey = u ? ((u.role || 'Tamu') + '_' + (u.subjek || u.nis || '')) : 'Tamu';
+    var d = new Date();
+    var dayKey = d.getFullYear() + '-' + String(d.getMonth() + 1) + '-' + String(d.getDate());
+    var storeKey = 'ob_visit_' + dayKey + '_' + roleKey;
+    try {
+      if (!fromLogin && sessionStorage.getItem(storeKey) === '1') return;
+      if (sessionStorage.getItem(storeKey) === '1') return;
+      sessionStorage.setItem(storeKey, '1');
+    } catch (e) {}
+
+    window.OB_API.call('catatKunjungan', { role: u ? u.role : 'Tamu' }, { skipAutoLogout: true })
+      .then(function (res) {
+        if (res && res.totalPengunjung !== undefined) {
+          if ($('statPengunjung')) $('statPengunjung').textContent = String(res.totalPengunjung);
+          if (res.charts) renderHomeCharts(res.charts);
+          window.OB_API.clearCache('public:init');
+        }
+      })
+      .catch(function () {});
+  }
+
+  function renderHomeCharts(charts) {
+    var wrap = $('homeChartsWrap');
+    if (!wrap) return;
+    charts = charts || {};
+    var pjm = charts.peminjam || { total: 0, guru: 0, siswa: 0, aktifGuru: 0, aktifSiswa: 0, unikGuru: 0, unikSiswa: 0, kelas7: 0, kelas8: 0, kelas9: 0 };
+    var pg = charts.pengunjung || { totalSemua: 0, guru: 0, siswa: 0, tamu: 0, harian: [] };
+
+    // 1. Diagram Donut Peminjam Buku (Guru/TU vs Siswa)
+    var pTotal = Math.max(0, pjm.total || 0);
+    var pSiswa = Math.max(0, pjm.siswa || 0);
+    var pGuru = Math.max(0, pjm.guru || 0);
+    var circ = 2 * Math.PI * 42;
+    var lenSiswa = pTotal > 0 ? (pSiswa / pTotal) * circ : 0;
+    var lenGuru = pTotal > 0 ? (pGuru / pTotal) * circ : 0;
+    var maxSub = Math.max(1, pjm.kelas7 || 0, pjm.kelas8 || 0, pjm.kelas9 || 0, pGuru);
+
+    function miniBarRow(label, val, color) {
+      var pct = Math.round(((val || 0) / maxSub) * 100);
+      return '<div class="mini-bar-row">' +
+        '<span>' + esc(label) + '</span>' +
+        '<div class="mini-bar-track"><div class="mini-bar-fill" style="width:' + pct + '%;background:' + color + '"></div></div>' +
+        '<strong style="text-align:right">' + esc(val || 0) + '</strong>' +
+      '</div>';
+    }
+
+    var donutSvg = '<svg width="118" height="118" viewBox="0 0 118 118" role="img" aria-label="Diagram Peminjam Buku Guru dan Siswa">' +
+      '<circle cx="59" cy="59" r="42" fill="none" stroke="var(--surface-soft)" stroke-width="16"/>' +
+      (pSiswa > 0 ? '<circle cx="59" cy="59" r="42" fill="none" stroke="#1565d8" stroke-width="16" stroke-dasharray="' + lenSiswa.toFixed(1) + ' ' + circ.toFixed(1) + '" transform="rotate(-90 59 59)"/>' : '') +
+      (pGuru > 0 ? '<circle cx="59" cy="59" r="42" fill="none" stroke="#f5b800" stroke-width="16" stroke-dasharray="' + lenGuru.toFixed(1) + ' ' + circ.toFixed(1) + '" stroke-dashoffset="-' + lenSiswa.toFixed(1) + '" transform="rotate(-90 59 59)"/>' : '') +
+      '<text x="59" y="56" text-anchor="middle" font-size="18" font-weight="800" fill="var(--tx)">' + pTotal + '</text>' +
+      '<text x="59" y="72" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--tx-mut)">Transaksi</text>' +
+    '</svg>';
+
+    var chart1 = '<div class="chart-panel">' +
+      '<div class="chart-head"><div><h3>Diagram Peminjam Buku (Guru/TU vs Siswa)</h3><small>Proporsi seluruh peminjaman buku perpustakaan</small></div><span class="tag tag-ok">Aktif: ' + ((pjm.aktifSiswa || 0) + (pjm.aktifGuru || 0)) + '</span></div>' +
+      '<div class="chart-donut-wrap">' +
+        donutSvg +
+        '<div class="chart-legend">' +
+          '<div class="legend-row"><span><span class="legend-dot" style="background:#1565d8"></span>Siswa</span><strong>' + pSiswa + ' pinjam (' + (pjm.unikSiswa || 0) + ' siswa)</strong></div>' +
+          '<div class="legend-row"><span><span class="legend-dot" style="background:#f5b800"></span>Guru &amp; TU</span><strong>' + pGuru + ' pinjam (' + (pjm.unikGuru || 0) + ' guru)</strong></div>' +
+          '<div class="legend-row" style="font-size:0.78rem;color:var(--tx-mut)"><span>Sedang dipinjam saat ini</span><span>Siswa: ' + (pjm.aktifSiswa || 0) + ' · Guru: ' + (pjm.aktifGuru || 0) + '</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="chart-mini-bars">' +
+        miniBarRow('Kelas 7', pjm.kelas7 || 0, '#1565d8') +
+        miniBarRow('Kelas 8', pjm.kelas8 || 0, '#2563eb') +
+        miniBarRow('Kelas 9', pjm.kelas9 || 0, '#0f766e') +
+        miniBarRow('Guru / TU', pGuru, '#f5b800') +
+      '</div>' +
+    '</div>';
+
+    // 2. Diagram Batang Pengunjung Web (Guru/TU & Siswa 7 Hari Terakhir)
+    var harian = pg.harian || [];
+    var maxDay = 1;
+    harian.forEach(function (h) {
+      if ((h.siswa || 0) > maxDay) maxDay = h.siswa;
+      if ((h.guru || 0) > maxDay) maxDay = h.guru;
+    });
+    var svgW = 360;
+    var svgH = 148;
+    var baseLineY = 120;
+    var maxBarH = 92;
+    var slotW = harian.length ? (svgW - 26) / harian.length : 46;
+    var barsSvg = '<line x1="12" y1="' + baseLineY + '" x2="' + (svgW - 10) + '" y2="' + baseLineY + '" stroke="var(--bd-strong)" stroke-width="1"/>' +
+      '<line x1="12" y1="' + (baseLineY - maxBarH / 2) + '" x2="' + (svgW - 10) + '" y2="' + (baseLineY - maxBarH / 2) + '" stroke="var(--bd)" stroke-dasharray="3 3" stroke-width="1"/>';
+
+    harian.forEach(function (h, idx) {
+      var cx = 18 + idx * slotW;
+      var bw = Math.min(13, Math.max(8, (slotW - 14) / 2));
+      var hS = Math.round(((h.siswa || 0) / maxDay) * maxBarH);
+      var hG = Math.round(((h.guru || 0) / maxDay) * maxBarH);
+      barsSvg += '<rect x="' + cx.toFixed(1) + '" y="' + (baseLineY - hS) + '" width="' + bw.toFixed(1) + '" height="' + hS + '" rx="3" fill="#1565d8"><title>Siswa ' + esc(h.label) + ': ' + (h.siswa || 0) + '</title></rect>';
+      if (h.siswa > 0) barsSvg += '<text x="' + (cx + bw / 2).toFixed(1) + '" y="' + (baseLineY - hS - 3) + '" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--tx)">' + h.siswa + '</text>';
+      barsSvg += '<rect x="' + (cx + bw + 3).toFixed(1) + '" y="' + (baseLineY - hG) + '" width="' + bw.toFixed(1) + '" height="' + hG + '" rx="3" fill="#f5b800"><title>Guru/TU ' + esc(h.label) + ': ' + (h.guru || 0) + '</title></rect>';
+      if (h.guru > 0) barsSvg += '<text x="' + (cx + bw + 3 + bw / 2).toFixed(1) + '" y="' + (baseLineY - hG - 3) + '" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--tx)">' + h.guru + '</text>';
+      barsSvg += '<text x="' + (cx + bw + 1.5).toFixed(1) + '" y="' + (baseLineY + 14) + '" text-anchor="middle" font-size="8.5" fill="var(--tx-mut)">' + esc(h.label) + '</text>';
+    });
+
+    var chart2 = '<div class="chart-panel">' +
+      '<div class="chart-head"><div><h3>Diagram Pengunjung Web (Guru/TU &amp; Siswa)</h3><small>Kunjungan 7 hari terakhir &amp; total kumulatif</small></div><span class="tag">Total: ' + (pg.totalSemua || 0) + '</span></div>' +
+      '<div class="chart-bar-box"><svg width="100%" viewBox="0 0 ' + svgW + ' ' + svgH + '" role="img" aria-label="Diagram Pengunjung Web Guru dan Siswa">' + barsSvg + '</svg></div>' +
+      '<div class="chart-legend" style="margin-top:8px">' +
+        '<div class="legend-row"><span><span class="legend-dot" style="background:#1565d8"></span>Pengunjung Siswa</span><strong>' + (pg.siswa || 0) + ' kunjungan</strong></div>' +
+        '<div class="legend-row"><span><span class="legend-dot" style="background:#f5b800"></span>Pengunjung Guru &amp; TU</span><strong>' + (pg.guru || 0) + ' kunjungan</strong></div>' +
+        '<div class="legend-row" style="font-size:0.78rem;color:var(--tx-mut)"><span>Tamu / Pengunjung Umum (Belum Login)</span><span>' + (pg.tamu || 0) + ' kunjungan</span></div>' +
+      '</div>' +
+    '</div>';
+
+    wrap.innerHTML = chart1 + chart2;
   }
 
   function renderNotConfiguredState() {
@@ -692,15 +823,72 @@ window.OB_APP = (function () {
       });
   }
 
+  function toggleOpacViewMode() {
+    _opacViewMode = _opacViewMode === 'catalog' ? 'card' : 'catalog';
+    var btn = $('btnOpacViewToggle');
+    if (btn) {
+      btn.textContent = _opacViewMode === 'catalog' ? 'Tampilan Kartu Ringkas' : 'Tampilan Kartu Katalog (7,5×12,5 cm)';
+    }
+    if (window._lastOpacRes) renderOpacGrid(window._lastOpacRes);
+  }
+
+  function deriveAuthorLetters(pengarang) {
+    var clean = String(pengarang || '').replace(/[^a-zA-Z\s-]/g, ' ').trim();
+    if (!clean) return 'NN';
+    return clean.replace(/[\s-]+/g, '').substring(0, 3).toUpperCase();
+  }
+
+  function deriveTitleChar(judul) {
+    var m = String(judul || '').trim().match(/[a-zA-Z0-9]/);
+    return m ? m[0].toLowerCase() : 'a';
+  }
+
+  function buildLibraryCatalogCardInnerHtml(b, forPrint) {
+    var ddc = b.ddcAuto || b.noKlas || '020';
+    var auth3 = deriveAuthorLetters(b.pengarang);
+    var tChar = deriveTitleChar(b.judul);
+    var authorUpper = (b.pengarang || 'TIM PENYUSUN').toUpperCase();
+    var edisiPart = b.edisi ? (esc(b.edisi) + '. — ') : '';
+    var pubParts = [];
+    if (b.kotaTerbit) pubParts.push(esc(b.kotaTerbit));
+    var kotaPenerbit = b.kotaTerbit ? (esc(b.kotaTerbit) + ' : ') : '';
+    var penerbit = esc(b.penerbit || 'Perpustakaan');
+    var tahun = b.tahun ? (', ' + esc(b.tahun)) : '';
+    var pubLine = edisiPart + kotaPenerbit + penerbit + tahun + '.';
+    var kolasiTxt = b.kolasi ? (esc(b.kolasi) + ' · ') : '';
+    var stokTxt = forPrint
+      ? ('Kode: ' + esc(b.id) + ' · Rak: ' + esc(b.lokasi || '-'))
+      : ('Kode: ' + esc(b.id) + ' · Rak: ' + esc(b.lokasi || '-') + ' · Stok: ' + esc(b.sisaTersedia) + '/' + esc(b.stok));
+
+    return '<div class="lib-cat-top">' +
+        '<div class="lib-cat-call">' + esc(ddc) + '<br>' + esc(auth3) + '<br>' + esc(tChar) + '</div>' +
+        '<div>' +
+          '<div class="lib-cat-author">' + esc(authorUpper) + '</div>' +
+          '<div class="lib-cat-indent">' + esc(b.judul) + (b.pengarang ? ' / oleh ' + esc(b.pengarang) : '') + '.—</div>' +
+          '<div class="lib-cat-indent">' + pubLine + '</div>' +
+          '<div class="lib-cat-indent" style="margin-top:3px">' + kolasiTxt + stokTxt + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="lib-cat-isbn">ISBN ' + esc(b.isbn || '-') + '</div>' +
+      '<div class="lib-cat-tracings">' +
+        '<span>1. ' + esc(b.kategori || 'Umum') + '</span>' +
+        '<span>I. Judul</span>' +
+      '</div>';
+  }
+
   function renderOpacGrid(res) {
+    window._lastOpacRes = res;
     var items = (res && res.items) || [];
+    _lastOpacBooks = items;
     if (!items.length) {
+      $('opacGrid').className = 'grid-cards';
       $('opacGrid').innerHTML = '<div class="panel" style="grid-column:1/-1;color:var(--tx-mut)">Tidak ditemukan koleksi buku cetak yang cocok.</div>';
       $('opacPager').innerHTML = '';
       return;
     }
 
     var isMember = window.OB_AUTH.isMember();
+    $('opacGrid').className = _opacViewMode === 'catalog' ? 'lib-cat-grid' : 'grid-cards';
     var html = '';
     for (var i = 0; i < items.length; i++) {
       var b = items[i];
@@ -712,24 +900,35 @@ window.OB_APP = (function () {
           iconSvg(b.isFavorit ? 'heart-fill' : 'heart', 14) +
           '<span>' + (b.isFavorit ? 'Favorit' : 'Simpan') + '</span></button>';
         if (b.tersedia) {
-          actions += '<button class="btn btn-sm" type="button" onclick="OB_APP.bookingBuku(\'' + esc(b.id) + '\')">' + iconSvg('bookmark', 14) + '<span>Booking</span></button>';
+          actions += '<button class="btn btn-sm" type="button" onclick="OB_APP.bookingBuku(\'' + esc(b.id) + '\')">' + iconSvg('bookmark', 14) + '<span>Ajukan Pinjam</span></button>';
         }
       }
+      actions += '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.openBookCatalog(\'opac\',' + i + ')">Kartu Katalog</button>';
       if (b.linkBaca) {
         actions += '<a class="btn btn-acc btn-sm" href="' + esc(b.linkBaca) + '" target="_blank" rel="noopener">Baca Online</a>';
       }
 
-      html += '<article class="card card-interactive">' +
-        '<div class="card-head-row">' +
-          '<span class="tag">' + esc(b.kategori) + '</span>' +
-          '<span class="tag ' + statusCls + '">' + esc(statusTxt) + '</span>' +
-        '</div>' +
-        '<h3>' + esc(b.judul) + '</h3>' +
-        '<p>' + esc(b.pengarang || '-') + ' · ' + esc(b.penerbit || '-') + (b.tahun ? ' (' + esc(b.tahun) + ')' : '') + '</p>' +
-        '<div style="font-size:0.8rem;color:var(--tx-mut)">Kode: <strong>' + esc(b.id) + '</strong> · Rak: <strong>' + esc(b.lokasi || '-') + '</strong></div>' +
-        (b.ringkasan ? '<p style="font-size:0.82rem">' + esc(b.ringkasan) + '</p>' : '') +
-        '<div class="card-footer">' + actions + '</div>' +
-      '</article>';
+      if (_opacViewMode === 'catalog') {
+        html += '<div class="lib-cat-wrap">' +
+          '<div class="lib-cat-card">' + buildLibraryCatalogCardInnerHtml(b, false) + '</div>' +
+          '<div class="lib-cat-meta-bar">' +
+            '<span class="tag ' + statusCls + '">' + esc(statusTxt) + '</span>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap">' + actions + '</div>' +
+          '</div>' +
+        '</div>';
+      } else {
+        html += '<article class="card card-interactive">' +
+          '<div class="card-head-row">' +
+            '<span class="tag">' + esc(b.kategori) + ' · DDC ' + esc(b.ddcAuto || '020') + '</span>' +
+            '<span class="tag ' + statusCls + '">' + esc(statusTxt) + '</span>' +
+          '</div>' +
+          '<h3>' + esc(b.judul) + '</h3>' +
+          '<p>' + esc(b.pengarang || '-') + ' · ' + esc(b.penerbit || '-') + (b.tahun ? ' (' + esc(b.tahun) + ')' : '') + '</p>' +
+          '<div style="font-size:0.8rem;color:var(--tx-mut)">Kode: <strong>' + esc(b.id) + '</strong> · Rak: <strong>' + esc(b.lokasi || '-') + '</strong></div>' +
+          (b.ringkasan ? '<p style="font-size:0.82rem">' + esc(b.ringkasan) + '</p>' : '') +
+          '<div class="card-footer">' + actions + '</div>' +
+        '</article>';
+      }
     }
     $('opacGrid').innerHTML = html;
     $('opacPager').innerHTML = buildPagerHtml(res, 'OB_APP.loadOpac');
@@ -747,11 +946,12 @@ window.OB_APP = (function () {
   }
 
   function bookingBuku(idBuku) {
-    if (!confirm('Booking buku kode ' + idBuku + '? Anda wajib mengambilnya di perpustakaan dalam 2 hari.')) return;
+    if (!confirm('Ajukan peminjaman / booking buku kode ' + idBuku + '? Permintaan akan dikirim ke notifikasi petugas untuk di-Approve.')) return;
     window.OB_API.call('buatBooking', { idBuku: idBuku })
       .then(function (res) {
         toast(res.message);
         window.OB_API.clearCache('member:');
+        window.OB_API.clearCache('admin:');
         loadOpac(_opacPage, true);
         loadStudentDashboard(true);
       })
@@ -992,37 +1192,43 @@ window.OB_APP = (function () {
     'f4-l': { label: 'F4 Landscape', cssSize: '330mm 215mm', cols: 3, perPage: 9 }
   };
 
-  function printMemberCards(members, paperMode, subtitle) {
-    if (!members || !members.length) {
-      toast('Tidak ada data anggota untuk dicetak.');
+  var CAT_PAPER_SPECS = {
+    'a4-p': { label: 'A4 Portrait (7,5×12,5 cm)', cssSize: 'A4 portrait', cols: 1, perPage: 3 },
+    'a4-l': { label: 'A4 Landscape (7,5×12,5 cm)', cssSize: 'A4 landscape', cols: 2, perPage: 4 },
+    'f4-p': { label: 'F4 Portrait (7,5×12,5 cm)', cssSize: '215mm 330mm', cols: 1, perPage: 3 },
+    'f4-l': { label: 'F4 Landscape (7,5×12,5 cm)', cssSize: '330mm 215mm', cols: 2, perPage: 4 }
+  };
+
+  function renderPagedPrintSheet(items, specMap, paperMode, titlePrefix, subtitle, unitNoun, buildCardFn, gridClsFn) {
+    if (!items || !items.length) {
+      toast('Tidak ada data untuk dicetak.');
       return;
     }
-    var mode = PAPER_SPECS[paperMode] ? paperMode : 'a4-p';
-    var spec = PAPER_SPECS[mode];
+    var mode = specMap[paperMode] ? paperMode : 'a4-p';
+    var spec = specMap[mode];
     var dynStyle = $('dynamicPrintPageStyle');
     if (dynStyle) {
       dynStyle.textContent = '@media print { @page { size: ' + spec.cssSize + '; margin: 7mm 9mm; } }';
     }
-
     var sheet = $('printSheet');
     if (!sheet) return;
     var tahun = new Date().getFullYear();
     var tglCetak = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
-    var totalPages = Math.ceil(members.length / spec.perPage);
-    var gridCls = spec.cols === 3 ? 'print-grid-3' : 'print-grid-2';
+    var totalPages = Math.ceil(items.length / spec.perPage);
+    var gridCls = gridClsFn(spec);
     var subText = subtitle ? ' · ' + esc(subtitle) : '';
 
     var html = '';
     for (var pIdx = 0; pIdx < totalPages; pIdx++) {
-      var chunk = members.slice(pIdx * spec.perPage, (pIdx + 1) * spec.perPage);
+      var chunk = items.slice(pIdx * spec.perPage, (pIdx + 1) * spec.perPage);
       var cardsHtml = '';
       for (var i = 0; i < chunk.length; i++) {
-        cardsHtml += buildPrintCardHtml(chunk[i]);
+        cardsHtml += buildCardFn(chunk[i]);
       }
       html += '<div class="print-page ' + mode + '">' +
         '<div class="print-page-head">' +
-          '<div><strong>KARTU ANGGOTA OMAH BACA SPENSAGO</strong> — SMP Negeri 1 Gondang' + subText + '</div>' +
-          '<div>Total: ' + members.length + ' kartu</div>' +
+          '<div><strong>' + esc(titlePrefix) + '</strong> — SMP Negeri 1 Gondang' + subText + '</div>' +
+          '<div>Total: ' + items.length + ' ' + esc(unitNoun) + '</div>' +
         '</div>' +
         '<div class="' + gridCls + '">' + cardsHtml + '</div>' +
         '<div class="print-page-footer">' +
@@ -1035,6 +1241,140 @@ window.OB_APP = (function () {
     setTimeout(function () {
       window.print();
     }, 180);
+  }
+
+  function printMemberCards(members, paperMode, subtitle) {
+    renderPagedPrintSheet(
+      members, PAPER_SPECS, paperMode,
+      'KARTU ANGGOTA OMAH BACA SPENSAGO', subtitle, 'kartu',
+      buildPrintCardHtml,
+      function (spec) { return spec.cols === 3 ? 'print-grid-3' : 'print-grid-2'; }
+    );
+  }
+
+  function printBookCatalogCards(books, paperMode, subtitle) {
+    renderPagedPrintSheet(
+      books, CAT_PAPER_SPECS, paperMode,
+      'KATALOG KARTU BUKU OMAH BACA SPENSAGO (7,5×12,5 cm)', subtitle, 'katalog',
+      function (b) { return '<div class="print-libcat-card">' + buildLibraryCatalogCardInnerHtml(b, true) + '</div>'; },
+      function (spec) { return spec.cols === 2 ? 'print-libcat-grid-2' : 'print-libcat-grid-1'; }
+    );
+  }
+
+  function openBookCatalog(source, idx) {
+    var list = source === 'admin' ? (window._admLastBooks || []) : (_lastOpacBooks || []);
+    var b = list[idx];
+    if (!b) return;
+    _previewCatalogBook = b;
+    $('bookCatalogSlot').innerHTML = '<div class="lib-cat-card">' + buildLibraryCatalogCardInnerHtml(b, false) + '</div>';
+    $('bookCatalogModal').classList.add('open');
+  }
+
+  function closeBookCatalog() {
+    $('bookCatalogModal').classList.remove('open');
+  }
+
+  function downloadBookCatalogPng() {
+    var b = _previewCatalogBook;
+    if (!b) return;
+    var W = 1250;
+    var H = 750;
+    var canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(24, 24, W - 48, H - 94);
+
+    // Garis header tipis katalog
+    ctx.fillStyle = '#0F172A';
+    ctx.font = 'bold 28px "Courier New", monospace';
+    ctx.fillText(String(b.ddcAuto || b.noKlas || '020'), 54, 110);
+    ctx.fillText(deriveAuthorLetters(b.pengarang), 54, 152);
+    ctx.fillText(deriveTitleChar(b.judul), 54, 194);
+
+    ctx.font = 'bold 30px "Courier New", monospace';
+    var authUp = String(b.pengarang || 'TIM PENYUSUN').toUpperCase();
+    if (authUp.length > 42) authUp = authUp.substring(0, 42) + '...';
+    ctx.fillText(authUp, 240, 110);
+
+    ctx.font = '25px "Courier New", monospace';
+    function wrapText(text, x, y, maxW, lineH) {
+      var words = String(text || '').split(/\s+/);
+      var line = '';
+      var curY = y;
+      for (var i = 0; i < words.length; i++) {
+        var test = line + (line ? ' ' : '') + words[i];
+        if (ctx.measureText(test).width > maxW && line) {
+          ctx.fillText(line, x, curY);
+          line = words[i];
+          curY += lineH;
+        } else {
+          line = test;
+        }
+      }
+      if (line) {
+        ctx.fillText(line, x, curY);
+        curY += lineH;
+      }
+      return curY;
+    }
+
+    var yPos = 162;
+    var titleFull = String(b.judul || '') + (b.pengarang ? ' / oleh ' + b.pengarang : '') + '.—';
+    yPos = wrapText(titleFull, 272, yPos, W - 320, 34);
+    var pubTxt = (b.edisi ? b.edisi + '. — ' : '') + (b.kotaTerbit ? b.kotaTerbit + ' : ' : '') + (b.penerbit || 'Perpustakaan') + (b.tahun ? ', ' + b.tahun : '') + '.';
+    yPos = wrapText(pubTxt, 272, yPos + 6, W - 320, 34);
+    var metaTxt = (b.kolasi ? b.kolasi + ' · ' : '') + 'Kode: ' + b.id + ' · Rak: ' + (b.lokasi || '-');
+    yPos = wrapText(metaTxt, 272, yPos + 10, W - 320, 34);
+
+    ctx.font = 'bold 26px "Courier New", monospace';
+    ctx.fillText('ISBN ' + String(b.isbn || '-'), 240, Math.max(yPos + 46, 480));
+
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(240, 560);
+    ctx.lineTo(W - 54, 560);
+    ctx.stroke();
+
+    ctx.font = '24px "Courier New", monospace';
+    ctx.fillText('1. ' + String(b.kategori || 'Umum'), 240, 608);
+    ctx.fillText('I. Judul', 760, 608);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 18px "Segoe UI", sans-serif';
+    ctx.fillText('Omah Baca Spensago by Ilyas Auliya Alqarany @' + new Date().getFullYear() + ' · Kartu Katalog 7,5×12,5 cm', 28, H - 24);
+
+    var a = document.createElement('a');
+    a.download = 'katalog-buku-' + String(b.id).replace(/[^a-zA-Z0-9_-]/g, '') + '.png';
+    a.href = canvas.toDataURL('image/png');
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast('Kartu katalog PNG berhasil diunduh.');
+  }
+
+  function printPreviewBookCatalog() {
+    if (!_previewCatalogBook) return;
+    var paper = $('catPrintPaper') ? $('catPrintPaper').value : 'a4-p';
+    printBookCatalogCards([_previewCatalogBook], paper, _previewCatalogBook.judul);
+  }
+
+  function adminPrintAllBookCatalog() {
+    var paper = $('admKatPrintPaper') ? $('admKatPrintPaper').value : 'a4-p';
+    toast('Menyiapkan cetak seluruh katalog buku perpustakaan (7,5×12,5 cm)...');
+    window.OB_API.call('getAllKatalogCetak', {})
+      .then(function (res) {
+        var list = (res && res.items) || [];
+        if (!list.length) { toast('Belum ada buku dalam katalog.'); return; }
+        printBookCatalogCards(list, paper, 'Seluruh Koleksi Perpustakaan');
+      })
+      .catch(function (err) { toast(err.message); });
   }
 
   function downloadMyCardPng() {
@@ -1265,7 +1605,9 @@ window.OB_APP = (function () {
     window.OB_API.call('getAdminDashboard', {}, { cacheKey: 'admin:dash', forceRefresh: !!force })
       .then(function (d) {
         _adminDashData = d;
+        _publicConfig = d.config || _publicConfig;
         $('adminDefaultPinWarn').classList.toggle('hide', !d.pinDefaultWarning);
+        renderAdminNotifications(d);
         renderAdminSirkulasi();
         renderAdminKatalogTab();
         renderAdminAnggotaTab();
@@ -1278,6 +1620,81 @@ window.OB_APP = (function () {
       });
   }
 
+  function startAdminNotifPoll(enable) {
+    if (_adminNotifTimer) {
+      clearInterval(_adminNotifTimer);
+      _adminNotifTimer = null;
+    }
+    if (!enable) {
+      _prevPendingLoanCount = null;
+      return;
+    }
+    _adminNotifTimer = setInterval(function () {
+      if (!window.OB_AUTH.isAdmin() || document.visibilityState !== 'visible') return;
+      refreshAdminNotifs(false);
+    }, 45000);
+  }
+
+  function refreshAdminNotifs(manual) {
+    if (!window.OB_AUTH.isAdmin()) return;
+    window.OB_API.call('getAdminDashboard', {}, { cacheKey: 'admin:dash', forceRefresh: true })
+      .then(function (d) {
+        _adminDashData = d;
+        renderAdminNotifications(d);
+        if (manual) {
+          var c = (d.pengajuanPinjam || []).length;
+          toast(c ? ('Ada ' + c + ' pengajuan peminjaman menunggu Approve.') : 'Belum ada pengajuan peminjaman baru.');
+        }
+      })
+      .catch(function () {});
+  }
+
+  function renderAdminNotifications(d) {
+    var reqs = (d && d.pengajuanPinjam) || [];
+    var ant = (d && d.antrean) || {};
+    var badge = $('admSirkulasiBadge');
+    if (badge) {
+      badge.textContent = String(reqs.length);
+      badge.classList.toggle('hide', reqs.length === 0);
+    }
+    if (_prevPendingLoanCount !== null && reqs.length > _prevPendingLoanCount) {
+      toast('Notifikasi: Ada ' + reqs.length + ' pengajuan peminjaman baru menunggu Approve!');
+    }
+    _prevPendingLoanCount = reqs.length;
+
+    var box = $('adminNotifWrap');
+    if (!box) return;
+    if (!reqs.length && !(ant.pendingSiswa > 0)) {
+      box.classList.add('hide');
+      box.innerHTML = '';
+      return;
+    }
+    box.classList.remove('hide');
+    var listHtml = '';
+    reqs.slice(0, 8).forEach(function (req) {
+      var roleTag = req.role === 'Guru' ? '<span class="tag tag-warn">Guru/TU</span>' : '<span class="tag">Siswa</span>';
+      listHtml += '<div class="notif-item">' +
+        '<div style="min-width:220px;flex:1">' +
+          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + roleTag + ' <strong>' + esc(req.namaPeminjam) + '</strong> <small style="color:var(--tx-mut)">(' + esc(req.kelasJabatan || req.nis) + ')</small></div>' +
+          '<div style="font-size:0.86rem;margin-top:3px">Mengajukan pinjam: <strong>' + esc(req.judul) + '</strong> <small>(' + esc(req.idBuku) + ' · ' + esc(req.tglBooking) + ')</small></div>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.prosesBookingJadiPinjam(\'' + esc(req.idBuku) + '\',\'' + esc(req.nis) + '\')">Approve Pinjam</button>' +
+          '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminBatalBooking(\'' + esc(req.id) + '\')">Tolak</button>' +
+        '</div>' +
+      '</div>';
+    });
+
+    box.innerHTML = '<div class="notif-panel">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+        '<div><strong style="color:var(--pri)">Notifikasi Petugas: ' + reqs.length + ' Pengajuan Peminjaman Baru</strong>' +
+        (ant.pendingSiswa > 0 ? '<div style="font-size:0.82rem;color:var(--tx-mut);margin-top:2px">Juga terdapat <strong>' + ant.pendingSiswa + '</strong> pendaftar akun baru menunggu ACC di tab Siswa / Guru &amp; TU.</div>' : '') + '</div>' +
+        '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.refreshAdminNotifs(true)">Cek Notifikasi</button>' +
+      '</div>' +
+      (listHtml ? '<div class="notif-list">' + listHtml + '</div>' : '') +
+    '</div>';
+  }
+
   function switchAdminTab(tab) {
     document.querySelectorAll('[data-atab]').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-atab') === tab);
@@ -1288,12 +1705,14 @@ window.OB_APP = (function () {
   }
 
   function renderAdminSirkulasi() {
+    var defHari = _publicConfig.hariPinjam || 5;
     $('atab-sirkulasi').innerHTML =
       '<div class="panel" style="margin-bottom:16px">' +
         '<h3 style="margin:0 0 12px">Catat Peminjaman Baru</h3>' +
-        '<div class="form-grid cols-3">' +
+        '<div class="form-grid cols-4">' +
           '<input id="admPjmBuku" placeholder="Kode Buku (mis. B001)">' +
           '<input id="admPjmNis" placeholder="NIS Siswa / NIP / ID Guru (GRU-...)">' +
+          '<select id="admPjmHari"><option value="">Durasi: Pengaturan (' + defHari + ' Hari)</option><option value="2">2 Hari</option><option value="3">3 Hari</option><option value="4">4 Hari</option><option value="5">5 Hari</option><option value="6">6 Hari</option></select>' +
           '<button class="btn" type="button" onclick="OB_APP.adminPinjam()">Pinjamkan Buku</button>' +
         '</div>' +
       '</div>' +
@@ -1310,10 +1729,10 @@ window.OB_APP = (function () {
       '</div>' +
       '<div class="panel">' +
         '<div class="sec-head" style="margin-bottom:12px">' +
-          '<h3 style="margin:0">Antrean Booking Siswa</h3>' +
+          '<h3 style="margin:0">Notifikasi &amp; Antrean Pengajuan Peminjaman (Siswa &amp; Guru/TU)</h3>' +
           '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.loadAdminBooking(true)">Segarkan</button>' +
         '</div>' +
-        '<div id="admBkgWrap">Memuat antrean booking...</div>' +
+        '<div id="admBkgWrap">Memuat antrean pengajuan...</div>' +
       '</div>';
 
     loadAdminPinjaman(1);
@@ -1324,6 +1743,7 @@ window.OB_APP = (function () {
     _adminPinjamPage = page || 1;
     var q = ($('admPjmQ') ? $('admPjmQ').value : '').trim();
     var st = ($('admPjmStatus') ? $('admPjmStatus').value : 'Dipinjam');
+    var extDays = _publicConfig.hariPinjam || 5;
     window.OB_API.call('getAdminPinjaman', { q: q, status: st, page: _adminPinjamPage, limit: 15 }, { cacheKey: 'admin:pjm:' + _adminPinjamPage + '|' + q + '|' + st, forceRefresh: !!force })
       .then(function (res) {
         var rows = res.items || [];
@@ -1340,7 +1760,7 @@ window.OB_APP = (function () {
             '<td><span class="tag ' + (r.terlambat ? 'tag-err' : '') + '">' + esc(r.jatuhTempo) + (r.terlambat ? ' Telat' : '') + '</span></td>' +
             '<td>' + esc(r.status) + '</td>' +
             '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
-              (r.status === 'Dipinjam' ? '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminKembali(\'' + esc(r.id) + '\')">Kembali</button><button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminPerpanjang(\'' + esc(r.id) + '\')">+7 Hari</button>' : '-') +
+              (r.status === 'Dipinjam' ? '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminKembali(\'' + esc(r.id) + '\')">Kembali</button><button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminPerpanjang(\'' + esc(r.id) + '\')">+' + extDays + ' Hari</button>' : '-') +
             '</td></tr>';
         });
         html += '</tbody></table></div>' + buildPagerHtml(res, 'OB_APP.loadAdminPinjaman');
@@ -1350,19 +1770,19 @@ window.OB_APP = (function () {
   }
 
   function loadAdminBooking(force) {
-    window.OB_API.call('getAdminBooking', { page: 1, limit: 15 }, { cacheKey: 'admin:bkg', forceRefresh: !!force })
+    window.OB_API.call('getAdminBooking', { page: 1, limit: 20 }, { cacheKey: 'admin:bkg', forceRefresh: !!force })
       .then(function (res) {
         var rows = (res.items || []).filter(function (b) { return b.status === 'Menunggu'; });
         if (!rows.length) {
-          $('admBkgWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Tidak ada booking aktif yang menunggu diambil.</p>';
+          $('admBkgWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Tidak ada pengajuan peminjaman / booking aktif.</p>';
           return;
         }
-        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID Booking</th><th>Buku</th><th>Pemesan</th><th>Batas Ambil</th><th>Aksi</th></tr></thead><tbody>';
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID Pengajuan</th><th>Buku</th><th>Pemohon</th><th>Batas Ambil</th><th>Aksi</th></tr></thead><tbody>';
         rows.forEach(function (b) {
           html += '<tr><td>' + esc(b.id) + '</td><td>' + esc(b.judul) + ' (' + esc(b.idBuku) + ')</td><td>' + esc(b.pemesan) + '</td><td>' + esc(b.batasAmbil) + '</td>' +
             '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
-              '<button class="btn btn-sm" type="button" onclick="OB_APP.prosesBookingJadiPinjam(\'' + esc(b.idBuku) + '\',\'' + esc(b.nis) + '\')">Serahkan Buku</button>' +
-              '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminBatalBooking(\'' + esc(b.id) + '\')">Batal</button>' +
+              '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.prosesBookingJadiPinjam(\'' + esc(b.idBuku) + '\',\'' + esc(b.nis) + '\')">Approve Pinjam</button>' +
+              '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminBatalBooking(\'' + esc(b.id) + '\')">Tolak</button>' +
             '</td></tr>';
         });
         html += '</tbody></table></div>';
@@ -1374,27 +1794,34 @@ window.OB_APP = (function () {
   function adminPinjam() {
     var idBuku = ($('admPjmBuku').value || '').trim().toUpperCase();
     var nis = ($('admPjmNis').value || '').trim();
-    window.OB_API.call('pinjamBuku', { idBuku: idBuku, nis: nis })
+    var hari = ($('admPjmHari') ? $('admPjmHari').value : '');
+    window.OB_API.call('pinjamBuku', { idBuku: idBuku, nis: nis, hariPinjam: hari || undefined })
       .then(function (res) {
         toast(res.message);
         $('admPjmBuku').value = '';
         $('admPjmNis').value = '';
         window.OB_API.clearCache('admin:');
         window.OB_API.clearCache('member:');
+        window.OB_API.clearCache('public:');
         loadAdminPinjaman(1, true);
         loadAdminBooking(true);
+        refreshAdminNotifs(false);
         loadOpac(_opacPage, true);
       })
       .catch(function (err) { toast(err.message); });
   }
 
   function prosesBookingJadiPinjam(idBuku, nis) {
-    window.OB_API.call('pinjamBuku', { idBuku: idBuku, nis: nis, catatan: 'Dari Booking Online' })
+    window.OB_API.call('pinjamBuku', { idBuku: idBuku, nis: nis, catatan: 'Approve Pengajuan Online' })
       .then(function (res) {
         toast(res.message);
         window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('member:');
+        window.OB_API.clearCache('public:');
         loadAdminPinjaman(1, true);
         loadAdminBooking(true);
+        refreshAdminNotifs(false);
+        loadOpac(_opacPage, true);
       })
       .catch(function (err) { toast(err.message); });
   }
@@ -1404,7 +1831,9 @@ window.OB_APP = (function () {
       .then(function (res) {
         toast(res.message);
         window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('member:');
         loadAdminBooking(true);
+        refreshAdminNotifs(false);
       })
       .catch(function (err) { toast(err.message); });
   }
@@ -1453,6 +1882,14 @@ window.OB_APP = (function () {
               '<input id="admBkRak" placeholder="Lokasi Rak (mis. Rak A1)">' +
               '<input id="admBkIsbn" placeholder="ISBN (opsional)">' +
             '</div>' +
+            '<div class="form-grid cols-2">' +
+              '<input id="admBkKlas" placeholder="No. Klas DDC (mis. 020 / 813, opsional)">' +
+              '<input id="admBkKota" placeholder="Kota Terbit (mis. Jakarta, opsional)">' +
+            '</div>' +
+            '<div class="form-grid cols-2">' +
+              '<input id="admBkEdisi" placeholder="Edisi / Cetakan (mis. Cet. 1)">' +
+              '<input id="admBkKolasi" placeholder="Kolasi (mis. 240 hlm. ; 24 cm.)">' +
+            '</div>' +
             '<input id="admBkLink" placeholder="Link Baca Online E-Book (opsional)">' +
             '<button class="btn" type="button" onclick="OB_APP.adminSimpanBuku()">Simpan Buku</button>' +
           '</div>' +
@@ -1473,7 +1910,14 @@ window.OB_APP = (function () {
         '</div>' +
       '</div>' +
       '<div class="panel" style="margin-bottom:16px">' +
-        '<div class="sec-head" style="margin-bottom:10px"><h3 style="margin:0">Kelola Daftar Buku Cetak</h3><button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.loadAdminKatalogList(1,true)">Segarkan</button></div>' +
+        '<div class="sec-head" style="margin-bottom:10px">' +
+          '<div><h3 style="margin:0">Kelola Daftar Buku &amp; Katalog Kartu (7,5 × 12,5 cm)</h3><p style="margin:2px 0 0;font-size:0.8rem;color:var(--tx-mut)">Setiap buku otomatis memiliki Kartu Katalog standar perpustakaan (siap lihat, unduh PNG, atau cetak PDF massal).</p></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+            '<select id="admKatPrintPaper" style="width:auto;min-width:170px"><option value="a4-p">A4 Portrait (3 kat/hal)</option><option value="a4-l">A4 Landscape (4 kat/hal)</option><option value="f4-p">F4 Portrait (3 kat/hal)</option><option value="f4-l">F4 Landscape (4 kat/hal)</option></select>' +
+            '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.adminPrintAllBookCatalog()">Cetak Semua Katalog Buku</button>' +
+            '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.loadAdminKatalogList(1,true)">Segarkan</button>' +
+          '</div>' +
+        '</div>' +
         '<div id="admKatListWrap">Memuat...</div>' +
       '</div>' +
       '<div class="panel">' +
@@ -1495,10 +1939,11 @@ window.OB_APP = (function () {
           return;
         }
         window._admLastBooks = items;
-        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>Kode</th><th>Judul</th><th>Kategori</th><th>Rak</th><th>Stok</th><th>Aksi</th></tr></thead><tbody>';
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>Kode</th><th>Judul &amp; No. Panggil</th><th>Kategori</th><th>Rak</th><th>Stok</th><th>Aksi</th></tr></thead><tbody>';
         items.forEach(function (b, idx) {
-          html += '<tr><td><strong>' + esc(b.id) + '</strong></td><td>' + esc(b.judul) + '</td><td>' + esc(b.kategori) + '</td><td>' + esc(b.lokasi || '-') + '</td><td>' + esc(b.sisaTersedia) + '/' + esc(b.stok) + '</td>' +
+          html += '<tr><td><strong>' + esc(b.id) + '</strong></td><td>' + esc(b.judul) + '<br><small style="color:var(--tx-mut)">DDC: ' + esc(b.ddcAuto || '020') + ' · ' + esc(b.pengarang || '-') + '</small></td><td>' + esc(b.kategori) + '</td><td>' + esc(b.lokasi || '-') + '</td><td>' + esc(b.sisaTersedia) + '/' + esc(b.stok) + '</td>' +
             '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+              '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.openBookCatalog(\'admin\',' + idx + ')">Kartu Katalog</button>' +
               '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminEditBuku(' + idx + ')">Edit</button>' +
               '<button class="btn btn-danger btn-sm" type="button" onclick="OB_APP.adminHapusBuku(\'' + esc(b.id) + '\')">Hapus</button>' +
             '</td></tr>';
@@ -1521,6 +1966,10 @@ window.OB_APP = (function () {
     $('admBkTahun').value = b.tahun || '';
     $('admBkRak').value = b.lokasi || '';
     $('admBkIsbn').value = b.isbn || '';
+    if ($('admBkKlas')) $('admBkKlas').value = b.noKlas || '';
+    if ($('admBkKota')) $('admBkKota').value = b.kotaTerbit || '';
+    if ($('admBkEdisi')) $('admBkEdisi').value = b.edisi || '';
+    if ($('admBkKolasi')) $('admBkKolasi').value = b.kolasi || '';
     $('admBkLink').value = b.linkBaca || '';
     $('admBkJudul').focus();
     toast('Data buku ' + b.id + ' dimuat ke form. Edit lalu klik Simpan Buku.');
@@ -1569,13 +2018,18 @@ window.OB_APP = (function () {
       tahun: ($('admBkTahun').value || '').trim(),
       lokasi: ($('admBkRak').value || '').trim(),
       isbn: ($('admBkIsbn').value || '').trim(),
+      noKlas: ($('admBkKlas') ? $('admBkKlas').value : '').trim(),
+      kotaTerbit: ($('admBkKota') ? $('admBkKota').value : '').trim(),
+      edisi: ($('admBkEdisi') ? $('admBkEdisi').value : '').trim(),
+      kolasi: ($('admBkKolasi') ? $('admBkKolasi').value : '').trim(),
       linkBaca: ($('admBkLink').value || '').trim()
     };
     window.OB_API.call('simpanBuku', { buku: payload })
       .then(function (res) {
         toast(res.message);
-        $('admBkId').value = '';
-        $('admBkJudul').value = '';
+        ['admBkId', 'admBkJudul', 'admBkKlas', 'admBkKota', 'admBkEdisi', 'admBkKolasi'].forEach(function (fid) {
+          if ($(fid)) $(fid).value = '';
+        });
         window.OB_API.clearCache('admin:');
         window.OB_API.clearCache('member:');
         window.OB_API.clearCache('public:');
@@ -1738,7 +2192,7 @@ window.OB_APP = (function () {
           '</div>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--bd);margin-bottom:14px">' +
-          '<div style="font-size:0.86rem"><strong>Cetak Kartu Standar KTP Guru &amp; TU (85,6 × 53,98 mm · QR + Barcode)</strong><br><span style="color:var(--tx-mut);font-size:0.8rem">Ketentuan pinjam sama dengan siswa (maks. 2 buku, 7 hari). Gunakan format A4/F4 Portrait presisi.</span></div>' +
+          '<div style="font-size:0.86rem"><strong>Cetak Kartu Standar KTP Guru &amp; TU (85,6 × 53,98 mm · QR + Barcode)</strong><br><span style="color:var(--tx-mut);font-size:0.8rem">Ketentuan pinjam sama dengan siswa (maks. 2 buku). Gunakan format A4/F4 Portrait presisi.</span></div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
             buildPaperSelectHtml('admGuruPrintPaper') +
             '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.adminPrintMassCards(\'Guru\')">Cetak Semua Kartu Guru &amp; TU (PDF)</button>' +
@@ -1825,18 +2279,44 @@ window.OB_APP = (function () {
     return objs;
   }
 
+  function pickExcelCol(normObj, exactKeys, substrKeys) {
+    for (var i = 0; i < exactKeys.length; i++) {
+      if (normObj[exactKeys[i]]) return normObj[exactKeys[i]];
+    }
+    var keys = Object.keys(normObj);
+    for (var j = 0; j < substrKeys.length; j++) {
+      for (var k = 0; k < keys.length; k++) {
+        if (keys[k].indexOf(substrKeys[j]) > -1 && normObj[keys[k]]) return normObj[keys[k]];
+      }
+    }
+    return '';
+  }
+
+  function cleanWaClient(val) {
+    var s = String(val || '').replace(/[\s\-().]+/g, '').trim();
+    if (!s) return '';
+    if (/^8\d{8,12}$/.test(s)) s = '0' + s;
+    if (s.indexOf('628') === 0 && s.length >= 11) s = '0' + s.substring(2);
+    return s;
+  }
+
+  function normalizeRowKeys(row) {
+    var norm = {};
+    Object.keys(row).forEach(function (k) {
+      norm[String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '')] = String(row[k] === null || row[k] === undefined ? '' : row[k]).trim();
+    });
+    return norm;
+  }
+
   function normalizeImportedRows(rawList) {
     var out = [];
     rawList.forEach(function (row) {
-      var norm = {};
-      Object.keys(row).forEach(function (k) {
-        norm[String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '')] = String(row[k] === null || row[k] === undefined ? '' : row[k]).trim();
-      });
-      var nis = norm.nis || norm.nisn || norm.nomorinduk || norm.id || '';
-      var nama = norm.nama || norm.namalengkap || norm.namasiswa || norm.siswa || '';
-      var kelas = norm.kelas || norm.rombel || norm.kelassiswa || '';
-      var tingkat = inferTingkatClient(norm.tingkat || norm.jenjang || kelas);
-      var wa = norm.wa || norm.nowa || norm.hp || norm.nohp || norm.telepon || '';
+      var norm = normalizeRowKeys(row);
+      var nis = pickExcelCol(norm, ['nis', 'nisn', 'nomorinduk', 'id'], []);
+      var nama = pickExcelCol(norm, ['nama', 'namalengkap', 'namasiswa', 'siswa'], ['nama']);
+      var kelas = pickExcelCol(norm, ['kelas', 'rombel', 'kelassiswa'], ['kelas', 'rombel']);
+      var tingkat = inferTingkatClient(pickExcelCol(norm, ['tingkat', 'jenjang'], []) || kelas);
+      var wa = cleanWaClient(pickExcelCol(norm, ['wa', 'nowa', 'nomorwa', 'whatsapp', 'nowhatsapp', 'hp', 'nohp', 'nomorhp', 'telepon', 'notelp', 'telp'], ['whatsapp', 'wa', 'hp', 'telp']));
       if (!nis && !nama) return;
       out.push({
         nis: nis,
@@ -1853,14 +2333,11 @@ window.OB_APP = (function () {
   function normalizeImportedGuruRows(rawList) {
     var out = [];
     rawList.forEach(function (row) {
-      var norm = {};
-      Object.keys(row).forEach(function (k) {
-        norm[String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '')] = String(row[k] === null || row[k] === undefined ? '' : row[k]).trim();
-      });
-      var nip = norm.nip || norm.niy || norm.nik || norm.nomorinduk || norm.id || '';
-      var nama = norm.nama || norm.namalengkap || norm.namaguru || norm.guru || norm.tendik || norm.tu || '';
-      var jabatan = norm.jabatan || norm.mapel || norm.tugas || norm.unit || norm.bagian || norm.kelas || 'Guru / TU';
-      var wa = norm.wa || norm.nowa || norm.hp || norm.nohp || norm.telepon || '';
+      var norm = normalizeRowKeys(row);
+      var nip = pickExcelCol(norm, ['nip', 'niy', 'nik', 'nomorinduk', 'id', 'idpegawai', 'nippegawai'], ['nip']);
+      var nama = pickExcelCol(norm, ['nama', 'namalengkap', 'namalengkapgelar', 'namaguru', 'guru', 'tendik', 'tu', 'pegawai'], ['nama']);
+      var jabatan = pickExcelCol(norm, ['jabatan', 'jabatanmapel', 'mapeljabatan', 'mapel', 'matapelajaran', 'tugas', 'tugastambahan', 'bidang', 'bidangstudi', 'unit', 'unitkerja', 'bagian', 'posisi', 'statuskepegawaian', 'kelas'], ['jabatan', 'mapel', 'tugas', 'bidang', 'unit']) || 'Guru / TU';
+      var wa = cleanWaClient(pickExcelCol(norm, ['wa', 'nowa', 'nomorwa', 'whatsapp', 'nowhatsapp', 'nomorwhatsapp', 'hp', 'nohp', 'nomorhp', 'telepon', 'notelp', 'telp', 'handphone', 'kontak'], ['whatsapp', 'wa', 'hp', 'telp']));
       if (!nip && !nama) return;
       out.push({
         nip: nip,
@@ -1971,15 +2448,15 @@ window.OB_APP = (function () {
       '<div class="progress-track"><div id="guruProgressBar" class="progress-fill"></div></div>' +
       '<small id="guruProgressText" style="color:var(--tx-mut)"></small>' +
     '</div>' +
-    '<div class="table-wrap"><table class="data-table"><thead><tr><th>NIP / ID</th><th>Nama Lengkap</th><th>Jabatan / Mapel</th><th>Password Awal</th><th>Status Baris</th></tr></thead><tbody>';
+    '<div class="table-wrap"><table class="data-table"><thead><tr><th>NIP / ID</th><th>Nama Lengkap</th><th>Jabatan / Mapel</th><th>WhatsApp</th><th>Password Awal</th><th>Status Baris</th></tr></thead><tbody>';
 
     _guruParsedRows.slice(0, 12).forEach(function (r) {
       var passHint = r.nip && r.nip.length >= 4 ? ('4 digit akhir (' + r.nip.slice(-4) + ')') : '1234 (Non-NIP)';
-      html += '<tr><td>' + esc(r.nip || 'Auto GRU-...') + '</td><td>' + esc(r.nama || '-') + '</td><td>' + esc(r.jabatan || '-') + '</td><td>' + esc(passHint) + '</td>' +
+      html += '<tr><td>' + esc(r.nip || 'Auto GRU-...') + '</td><td>' + esc(r.nama || '-') + '</td><td>' + esc(r.jabatan || '-') + '</td><td>' + esc(r.wa || '-') + '</td><td>' + esc(passHint) + '</td>' +
         '<td><span class="tag ' + (r.valid ? 'tag-ok' : 'tag-err') + '">' + (r.valid ? 'Siap Impor' : 'Nama wajib diisi') + '</span></td></tr>';
     });
     if (_guruParsedRows.length > 12) {
-      html += '<tr><td colspan="5" style="color:var(--tx-mut)">... dan ' + (_guruParsedRows.length - 12) + ' baris lainnya.</td></tr>';
+      html += '<tr><td colspan="6" style="color:var(--tx-mut)">... dan ' + (_guruParsedRows.length - 12) + ' baris lainnya.</td></tr>';
     }
     html += '</tbody></table></div>';
     box.innerHTML = html;
@@ -2063,17 +2540,35 @@ window.OB_APP = (function () {
     });
   }
 
+  function formatWaCell(wa) {
+    var s = String(wa || '').trim();
+    if (!s) return '<small style="color:var(--tx-mut)">-</small>';
+    var digits = s.replace(/[^0-9]/g, '');
+    if (digits.indexOf('0') === 0) digits = '62' + digits.substring(1);
+    if (digits.length >= 9) {
+      return '<a href="https://wa.me/' + esc(digits) + '" target="_blank" rel="noopener" style="color:var(--ok);font-weight:700">' + esc(s) + '</a>';
+    }
+    return esc(s);
+  }
+
   function renderMemberTableHtml(rows, listKey, pagerFnName, isGuruList) {
     var colId = isGuruList ? 'NIP / ID Anggota' : 'NIS';
     var colNama = isGuruList ? 'Nama Guru / TU' : 'Nama';
-    var colUnit = isGuruList ? 'Jabatan / Status' : 'Kelas / Tingkat';
-    var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>' + colId + '</th><th>' + colNama + '</th><th>' + colUnit + '</th><th>Status Akun</th><th>Kartu &amp; Kelola</th></tr></thead><tbody>';
+    var colUnit = isGuruList ? 'Jabatan / Mapel' : 'Kelas / Tingkat';
+    var headWa = isGuruList ? '<th>WhatsApp</th>' : '';
+    var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>' + colId + '</th><th>' + colNama + '</th><th>' + colUnit + '</th>' + headWa + '<th>Status Akun</th><th>Kartu &amp; Kelola</th></tr></thead><tbody>';
     rows.forEach(function (a, idx) {
       var badgeCls = a.statusAkun === 'Aktif' ? 'tag-ok' : (a.statusAkun === 'Menunggu' ? 'tag-warn' : (a.statusAkun === 'Nonaktif' ? 'tag-err' : ''));
+      var namaCell = isGuruList
+        ? ('<td>' + esc(a.nama) + '</td>')
+        : ('<td>' + esc(a.nama) + (a.wa ? '<br><small style="color:var(--tx-mut)">' + esc(a.wa) + '</small>' : '') + '</td>');
+      var unitCell = isGuruList
+        ? ('<td><strong>' + esc(a.jabatan || a.kelas || 'Guru / TU') + '</strong></td><td>' + formatWaCell(a.wa) + '</td>')
+        : ('<td>' + esc(a.kelas) + ' · <span class="tag">' + esc(a.tingkat) + '</span></td>');
       html += '<tr>' +
         '<td><strong>' + esc(a.nis) + '</strong></td>' +
-        '<td>' + esc(a.nama) + (a.wa ? '<br><small style="color:var(--tx-mut)">' + esc(a.wa) + '</small>' : '') + '</td>' +
-        '<td>' + esc(a.kelas) + ' · <span class="tag">' + esc(a.tingkat) + '</span></td>' +
+        namaCell +
+        unitCell +
         '<td><span class="tag ' + badgeCls + '">' + esc(a.statusAkun) + '</span></td>' +
         '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
           '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.openCardPreview(\'' + listKey + '\',' + idx + ')">Kartu</button>' +
@@ -2186,18 +2681,23 @@ window.OB_APP = (function () {
       .catch(function (err) { toast(err.message); });
   }
 
+  function toggleEditRoleFields() {
+    var isGr = $('editAngTingkat') && $('editAngTingkat').value === 'Guru';
+    if ($('editAngRole')) $('editAngRole').value = isGr ? 'Guru' : 'Siswa';
+    if ($('editAngNisLabel')) $('editAngNisLabel').textContent = isGr ? 'NIP / ID Anggota *' : 'NIS *';
+    if ($('editAngKelasLabel')) $('editAngKelasLabel').textContent = isGr ? 'Jabatan / Mapel' : 'Rombel / Kelas (mis. 7A)';
+  }
+
   function openEditMember(listKey, idx) {
     var a = (_admLists[listKey] || [])[idx];
     if (!a) return;
     var isGr = (a.role === 'Guru' || a.tingkat === 'Guru' || listKey === 'guru');
-    $('editAngRole').value = isGr ? 'Guru' : 'Siswa';
-    $('editAngNisLabel').textContent = isGr ? 'NIP / ID Anggota *' : 'NIS *';
-    $('editAngKelasLabel').textContent = isGr ? 'Jabatan / Mapel' : 'Rombel / Kelas (mis. 7A)';
+    $('editAngTingkat').value = a.tingkat || (isGr ? 'Guru' : 'Kelas 7');
+    toggleEditRoleFields();
     $('editAngNisLama').value = a.nis || '';
     $('editAngNis').value = a.nis || '';
     $('editAngNama').value = a.nama || '';
-    $('editAngTingkat').value = a.tingkat || (isGr ? 'Guru' : 'Kelas 7');
-    $('editAngKelas').value = a.kelas || '';
+    $('editAngKelas').value = (isGr ? (a.jabatan || a.kelas) : a.kelas) || '';
     $('editAngWa').value = a.wa || '';
     $('editAngStatus').value = a.statusAkun || 'BelumAktivasi';
     $('editMemberModal').classList.add('open');
@@ -2381,6 +2881,7 @@ window.OB_APP = (function () {
 
   function renderAdminPengaturanTab(d) {
     var cfg = d.config || {};
+    var hp = parseInt(cfg.hariPinjam, 10) || 5;
     var logsHtml = (d.logs || []).map(function (l) {
       return '<tr><td>' + esc(l.waktu) + '</td><td>' + esc(l.user) + '</td><td>' + esc(l.aktivitas) + '</td></tr>';
     }).join('') || '<tr><td colspan="3">Belum ada log.</td></tr>';
@@ -2388,9 +2889,17 @@ window.OB_APP = (function () {
     $('atab-pengaturan').innerHTML =
       '<div class="form-grid cols-2" style="margin-bottom:16px">' +
         '<div class="panel">' +
-          '<h3 style="margin:0 0 12px">Pengaturan Sistem &amp; Akun Siswa</h3>' +
+          '<h3 style="margin:0 0 12px">Pengaturan Sistem &amp; Batas Peminjaman</h3>' +
           '<div class="form-grid">' +
             '<div><label class="field-label">URL Portal GitHub Pages (APP_URL)</label><input id="cfgAppUrl" value="' + esc(cfg.appUrl || location.href.split('#')[0]) + '"></div>' +
+            '<div><label class="field-label">Batas Waktu Peminjaman (Hari)</label><select id="cfgHariPinjam">' +
+              '<option value="2"' + (hp === 2 ? ' selected' : '') + '>2 Hari</option>' +
+              '<option value="3"' + (hp === 3 ? ' selected' : '') + '>3 Hari</option>' +
+              '<option value="4"' + (hp === 4 ? ' selected' : '') + '>4 Hari</option>' +
+              '<option value="5"' + (hp === 5 ? ' selected' : '') + '>5 Hari</option>' +
+              '<option value="6"' + (hp === 6 ? ' selected' : '') + '>6 Hari</option>' +
+              (hp === 7 ? '<option value="7" selected>7 Hari (Mingguan)</option>' : '') +
+            '</select></div>' +
             '<div><label class="field-label">Mode Login Siswa</label><select id="cfgAuthMode">' +
               '<option value="NIS_TINGKAT"' + (cfg.authSiswaMode === 'NIS_TINGKAT' ? ' selected' : '') + '>NIS + Tingkat Kelas 7/8/9 (Tanpa Password)</option>' +
               '<option value="NIS_PASSWORD"' + (cfg.authSiswaMode === 'NIS_PASSWORD' ? ' selected' : '') + '>NIS + Tingkat + Password Pribadi</option>' +
@@ -2420,6 +2929,7 @@ window.OB_APP = (function () {
   function adminSimpanConfig() {
     var settings = {
       appUrl: ($('cfgAppUrl').value || '').trim(),
+      hariPinjam: $('cfgHariPinjam') ? $('cfgHariPinjam').value : undefined,
       authSiswaMode: $('cfgAuthMode').value,
       autoAktifPendaftar: $('cfgAutoAktif').value
     };
@@ -2427,6 +2937,7 @@ window.OB_APP = (function () {
       .then(function (res) {
         _publicConfig = res.config || _publicConfig;
         syncAuthUi();
+        renderAdminSirkulasi();
         toast(res.message);
       })
       .catch(function (err) { toast(err.message); });
@@ -2552,6 +3063,12 @@ window.OB_APP = (function () {
     loadDigital: loadDigital,
     debouncedSearchOpac: debouncedSearchOpac,
     loadOpac: loadOpac,
+    toggleOpacViewMode: toggleOpacViewMode,
+    openBookCatalog: openBookCatalog,
+    closeBookCatalog: closeBookCatalog,
+    downloadBookCatalogPng: downloadBookCatalogPng,
+    printPreviewBookCatalog: printPreviewBookCatalog,
+    adminPrintAllBookCatalog: adminPrintAllBookCatalog,
     toggleFavorit: toggleFavorit,
     bookingBuku: bookingBuku,
     batalBooking: batalBooking,
@@ -2560,6 +3077,7 @@ window.OB_APP = (function () {
     submitUsulan: submitUsulan,
     submitKarya: submitKarya,
     switchAdminTab: switchAdminTab,
+    refreshAdminNotifs: refreshAdminNotifs,
     loadAdminPinjaman: loadAdminPinjaman,
     loadAdminBooking: loadAdminBooking,
     adminPinjam: adminPinjam,
@@ -2585,6 +3103,7 @@ window.OB_APP = (function () {
     commitGuruExcelImport: commitGuruExcelImport,
     adminSimpanGuru: adminSimpanGuru,
     adminUbahStatus: adminUbahStatus,
+    toggleEditRoleFields: toggleEditRoleFields,
     openEditMember: openEditMember,
     closeEditMember: closeEditMember,
     submitEditMember: submitEditMember,

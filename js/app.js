@@ -14,6 +14,11 @@ window.OB_APP = (function () {
   var _adminNotifTimer = null;
   var _prevPendingLoanCount = null;
   var _prevPendingMemberCount = null;
+  var _cachedBerita = [];
+  var _todayInit = new Date();
+  var _calYear = _todayInit.getFullYear();
+  var _calMonth = _todayInit.getMonth();
+  var _calSelectedDate = formatIsoDateLocal(_todayInit);
   var _admLists = { siswa: [], guru: [] };
   var _excelParsedRows = [];
   var _guruParsedRows = [];
@@ -40,6 +45,15 @@ window.OB_APP = (function () {
     'Cara pasang di HP/Laptop': 'Gunakan tombol Pasang Aplikasi di header (Android/Laptop) atau menu Bagikan -> Add to Home Screen di Safari iPhone/iPad.',
     'Jam layanan': 'Sirkulasi buku cetak buka Senin-Kamis 07.00-14.00 WIB dan Jumat 07.00-11.00 WIB. Portal Baca Online aktif 24 jam.'
   };
+
+  function formatIsoDateLocal(d) {
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1);
+    var day = String(d.getDate());
+    if (m.length < 2) m = '0' + m;
+    if (day.length < 2) day = '0' + day;
+    return y + '-' + m + '-' + day;
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -520,6 +534,7 @@ window.OB_APP = (function () {
     _studentDashData = null;
     _adminDashData = null;
     syncAuthUi();
+    renderCalendar();
     toast('Anda telah keluar dari akun.');
   }
 
@@ -743,8 +758,10 @@ window.OB_APP = (function () {
   }
 
   function renderBerita(items) {
+    _cachedBerita = items || [];
     if (!items.length) {
       $('beritaGrid').innerHTML = '<div class="panel" style="grid-column:1/-1;color:var(--tx-mut)">Belum ada berita atau agenda diterbitkan.</div>';
+      renderCalendar();
       return;
     }
     var html = '';
@@ -760,6 +777,7 @@ window.OB_APP = (function () {
       '</article>';
     }
     $('beritaGrid').innerHTML = html;
+    renderCalendar();
   }
 
   function renderKarya(items) {
@@ -1446,6 +1464,7 @@ window.OB_APP = (function () {
     renderStudentTabFavorit(d);
     renderStudentTabUsulan(d);
     renderStudentTabKarya(d);
+    renderCalendar();
   }
 
   function switchStudentTab(tab) {
@@ -3041,8 +3060,247 @@ window.OB_APP = (function () {
     $('chatQuick').innerHTML = qHtml;
   }
 
+  // === INFINITE LOGO SLIDER (MITRA & PORTAL RESMI) ===
+
+  var PARTNER_LOGOS = [
+    { name: 'Omah Baca Spensago', sub: 'SMPN 1 Gondang', code: 'OB', logoImg: 'assets/logo-omah-baca.jpg', url: '#home' },
+    { name: 'Kemendikdasmen RI', sub: 'Portal Pendidikan', code: 'KD', bg: '#e8f1fd', color: '#0b2d6b', url: 'https://www.kemendikdasmen.go.id' },
+    { name: 'iPusnas Perpusnas', sub: 'Perpustakaan Nasional', code: 'iP', bg: '#ccfbf1', color: '#0f766e', url: 'https://ipusnas.perpusnas.go.id/login' },
+    { name: 'Rumah Pendidikan', sub: 'Superaplikasi Resmi', code: 'RP', bg: '#fef3c7', color: '#b45309', url: 'https://rumah.pendidikan.go.id/' },
+    { name: 'Ruang Belajar Murid', sub: 'Materi & Latihan', code: 'RB', bg: '#e0f2fe', color: '#0369a1', url: 'https://share.google/5cYUmnGy7Rjybdsg6' },
+    { name: 'Buku SIBI', sub: 'Buku Elektronik Sekolah', code: 'SB', bg: '#ede9fe', color: '#5b21b6', url: 'https://buku.kemendikdasmen.go.id/katalog' },
+    { name: 'Indonesia OneSearch', sub: 'Koleksi Nusantara', code: 'OS', bg: '#fce7f3', color: '#9d174d', url: 'https://onesearch.id' },
+    { name: 'KBBI Daring', sub: 'Kamus Bahasa Indonesia', code: 'KB', bg: '#dcfce7', color: '#166534', url: 'https://kbbi.web.id/' },
+    { name: 'Cambridge Dictionary', sub: 'English Reference', code: 'CD', bg: '#fee2e2', color: '#991b1b', url: 'https://dictionary.cambridge.org/' },
+    { name: 'Translate Jawa', sub: 'Ngoko & Krama', code: 'BJ', bg: '#fef9c3', color: '#854d0e', url: 'https://bahasajawa.id/' },
+    { name: 'Al-Qur\'an Kemenag', sub: 'Mushaf & Tafsir', code: 'AQ', bg: '#d1fae5', color: '#065f46', url: 'https://quran.kemenag.go.id/' },
+    { name: 'ASN Digital & INFO GTK', sub: 'Layanan GTK', code: 'GT', bg: '#f1f5f9', color: '#334155', url: 'https://info.gtk.kemendikdasmen.go.id/info' }
+  ];
+
+  function buildLogoSlideHtml(item, isDup) {
+    var attrDup = isDup ? ' aria-hidden="true" tabindex="-1"' : '';
+    var targetAttr = item.url.charAt(0) === '#' ? '' : ' target="_blank" rel="noopener"';
+    var emblemHtml = item.logoImg
+      ? '<span class="logo-emblem"><img src="' + esc(item.logoImg) + '" alt="' + esc(item.name) + '"></span>'
+      : '<span class="logo-emblem" style="background:' + esc(item.bg) + ';color:' + esc(item.color) + '">' + esc(item.code) + '</span>';
+    return '<a class="logo-item" href="' + esc(item.url) + '"' + targetAttr + attrDup + '>' +
+      emblemHtml +
+      '<div><strong style="display:block;font-size:0.84rem;line-height:1.2">' + esc(item.name) + '</strong><small style="color:var(--tx-mut);font-size:0.74rem">' + esc(item.sub) + '</small></div>' +
+    '</a>';
+  }
+
+  function renderLogoSlider() {
+    var track = $('logoSliderTrack');
+    if (!track) return;
+    var firstSet = PARTNER_LOGOS.map(function (it) { return buildLogoSlideHtml(it, false); }).join('');
+    var secondSet = PARTNER_LOGOS.map(function (it) { return buildLogoSlideHtml(it, true); }).join('');
+    track.innerHTML = firstSet + secondSet;
+  }
+
+  // === CALENDAR GRID 1 BULAN INTERAKTIF ===
+
+  var CAL_MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var CAL_DAYS_FULL_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+  function normalizeCalendarKey(rawDate) {
+    var s = String(rawDate || '').trim();
+    var m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    return m ? m[1] : '';
+  }
+
+  function buildCalendarEventMap() {
+    var map = {};
+    function pushEvt(dateStr, evt) {
+      var k = normalizeCalendarKey(dateStr);
+      if (!k) return;
+      if (!map[k]) map[k] = [];
+      map[k].push(evt);
+    }
+
+    (_cachedBerita || []).forEach(function (b) {
+      pushEvt(b.tanggal, { kind: 'agenda', tag: b.kategori || 'Agenda', title: b.judul, desc: b.ringkasan });
+    });
+
+    if (_studentDashData) {
+      (_studentDashData.pinjamanAktif || []).forEach(function (p) {
+        pushEvt(p.jatuhTempo, { kind: 'due', tag: 'Jatuh Tempo Pinjam', title: p.judul + ' (' + p.idBuku + ')', desc: 'Kembalikan atau perpanjang tepat waktu.' });
+      });
+      (_studentDashData.booking || []).forEach(function (bk) {
+        if (bk.status === 'Menunggu') {
+          pushEvt(bk.batasAmbil, { kind: 'due', tag: 'Batas Ambil', title: bk.judul, desc: 'Ambil buku di meja sirkulasi.' });
+        }
+      });
+    }
+    return map;
+  }
+
+  function calPrevMonth() {
+    _calMonth--;
+    if (_calMonth < 0) {
+      _calMonth = 11;
+      _calYear--;
+    }
+    renderCalendar();
+  }
+
+  function calNextMonth() {
+    _calMonth++;
+    if (_calMonth > 11) {
+      _calMonth = 0;
+      _calYear++;
+    }
+    renderCalendar();
+  }
+
+  function calGoToday() {
+    var now = new Date();
+    _calYear = now.getFullYear();
+    _calMonth = now.getMonth();
+    _calSelectedDate = formatIsoDateLocal(now);
+    renderCalendar();
+  }
+
+  function calSelectDate(isoDate) {
+    _calSelectedDate = isoDate;
+    renderCalendar();
+  }
+
+  function formatFullDateId(isoDate) {
+    var parts = String(isoDate || '').split('-');
+    if (parts.length !== 3) return isoDate;
+    var dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    if (isNaN(dt.getTime())) return isoDate;
+    return CAL_DAYS_FULL_ID[dt.getDay()] + ', ' + dt.getDate() + ' ' + CAL_MONTHS_ID[dt.getMonth()] + ' ' + dt.getFullYear();
+  }
+
+  function getServiceHoursByDay(dayIdx) {
+    if (dayIdx === 0 || dayIdx === 6) return 'Perpustakaan Fisik Tutup · Portal Baca Online Aktif 24 Jam';
+    if (dayIdx === 5) return 'Buka Layanan Sirkulasi: 07.00–11.00 WIB';
+    return 'Buka Layanan Sirkulasi: 07.00–14.00 WIB (Istirahat 09.30–10.00)';
+  }
+
+  function renderCalendar() {
+    var wrap = $('calendarSection');
+    if (!wrap) return;
+
+    var firstDow = new Date(_calYear, _calMonth, 1).getDay();
+    var daysInMonth = new Date(_calYear, _calMonth + 1, 0).getDate();
+    var prevMonthLastDay = new Date(_calYear, _calMonth, 0).getDate();
+    var todayIso = formatIsoDateLocal(new Date());
+    var evMap = buildCalendarEventMap();
+
+    var cellsHtml = '';
+    for (var p = firstDow - 1; p >= 0; p--) {
+      cellsHtml += '<button class="cal-day is-muted" type="button" disabled>' + (prevMonthLastDay - p) + '</button>';
+    }
+
+    for (var d = 1; d <= daysInMonth; d++) {
+      var mm = String(_calMonth + 1);
+      var dd = String(d);
+      if (mm.length < 2) mm = '0' + mm;
+      if (dd.length < 2) dd = '0' + dd;
+      var iso = _calYear + '-' + mm + '-' + dd;
+      var dow = (firstDow + d - 1) % 7;
+      var cls = 'cal-day';
+      if (dow === 0) cls += ' is-sun';
+      if (iso === todayIso) cls += ' is-today';
+      if (iso === _calSelectedDate) cls += ' is-selected';
+
+      var dayEvents = evMap[iso] || [];
+      var hasAgenda = dayEvents.some(function (x) { return x.kind === 'agenda'; });
+      var hasDue = dayEvents.some(function (x) { return x.kind === 'due'; });
+      var dotsHtml = '<span class="cal-dots">' +
+        (hasAgenda ? '<span class="cal-dot" title="Agenda/Berita"></span>' : '') +
+        (hasDue ? '<span class="cal-dot cal-dot-due" title="Jadwal Pinjam"></span>' : '') +
+      '</span>';
+
+      cellsHtml += '<button class="' + cls + '" type="button" onclick="OB_APP.calSelectDate(\'' + iso + '\')" aria-label="' + formatFullDateId(iso) + '">' +
+        '<span>' + d + '</span>' + dotsHtml + '</button>';
+    }
+
+    var totalCells = firstDow + daysInMonth;
+    var rem = (7 - (totalCells % 7)) % 7;
+    for (var n = 1; n <= rem; n++) {
+      cellsHtml += '<button class="cal-day is-muted" type="button" disabled>' + n + '</button>';
+    }
+
+    var selParts = _calSelectedDate.split('-');
+    var selDt = selParts.length === 3
+      ? new Date(parseInt(selParts[0], 10), parseInt(selParts[1], 10) - 1, parseInt(selParts[2], 10))
+      : new Date();
+    var selEvents = evMap[_calSelectedDate] || [];
+    var selEventsHtml = '';
+    if (!selEvents.length) {
+      selEventsHtml = '<p style="margin:0;color:var(--tx-mut);font-size:0.86rem">Tidak ada agenda literasi atau batas peminjaman tercatat pada tanggal ini.</p>';
+    } else {
+      selEvents.forEach(function (ev) {
+        selEventsHtml += '<div class="cal-event-item">' +
+          '<span class="tag ' + (ev.kind === 'due' ? 'tag-ok' : 'tag-warn') + '" style="margin-bottom:4px">' + esc(ev.tag) + '</span>' +
+          '<div><strong>' + esc(ev.title) + '</strong></div>' +
+          (ev.desc ? '<div style="color:var(--tx-mut);margin-top:2px">' + esc(ev.desc) + '</div>' : '') +
+        '</div>';
+      });
+    }
+
+    var leftPanel = '<div class="panel">' +
+      '<div class="cal-head">' +
+        '<h4 class="cal-title">' + esc(CAL_MONTHS_ID[_calMonth] + ' ' + _calYear) + '</h4>' +
+        '<div class="cal-nav">' +
+          '<button class="icon-btn" style="width:32px;height:32px" type="button" onclick="OB_APP.calPrevMonth()" aria-label="Bulan Sebelumnya">&lsaquo;</button>' +
+          '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.calGoToday()">Hari Ini</button>' +
+          '<button class="icon-btn" style="width:32px;height:32px" type="button" onclick="OB_APP.calNextMonth()" aria-label="Bulan Berikutnya">&rsaquo;</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="cal-weekdays"><span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span></div>' +
+      '<div class="cal-grid">' + cellsHtml + '</div>' +
+      '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:0.76rem;color:var(--tx-mut)">' +
+        '<span><span class="cal-dot" style="display:inline-block;margin-right:5px;vertical-align:middle"></span>Berita / Agenda</span>' +
+        '<span><span class="cal-dot cal-dot-due" style="display:inline-block;margin-right:5px;vertical-align:middle"></span>Jadwal Pinjam / Booking</span>' +
+      '</div>' +
+    '</div>';
+
+    var rightPanel = '<div class="panel cal-detail-card">' +
+      '<div>' +
+        '<div class="eyebrow" style="margin-bottom:4px">Detail Tanggal Pilihan</div>' +
+        '<strong style="font-size:1.02rem;color:var(--pri)">' + esc(formatFullDateId(_calSelectedDate)) + '</strong>' +
+        '<div style="margin-top:6px;font-size:0.84rem;color:var(--tx-mut)">' + esc(getServiceHoursByDay(selDt.getDay())) + '</div>' +
+      '</div>' +
+      '<hr style="border:0;border-top:1px solid var(--bd);margin:2px 0">' +
+      selEventsHtml +
+    '</div>';
+
+    wrap.innerHTML = leftPanel + rightPanel;
+  }
+
+  // === FLOATING WHATSAPP CTA ===
+
+  function toggleWaBubble(force) {
+    var b = $('waBubble');
+    if (!b) return;
+    var next = typeof force === 'boolean' ? force : !b.classList.contains('open');
+    b.classList.toggle('open', next);
+    if (next && $('chatBox')) $('chatBox').classList.remove('open');
+  }
+
+  function setWaQuickTopic(txt) {
+    var inp = $('waMsgInput');
+    if (!inp) return;
+    inp.value = txt || '';
+    inp.focus();
+  }
+
+  function sendWaChat() {
+    var num = (window.OB_CONFIG && window.OB_CONFIG.WA_NUMBER) || '628132530912';
+    var raw = ($('waMsgInput') ? $('waMsgInput').value : '').trim();
+    var msg = raw || 'Halo Pustakawan Omah Baca Spensago, saya ingin bertanya seputar layanan perpustakaan.';
+    window.open('https://wa.me/' + encodeURIComponent(num) + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    toggleWaBubble(false);
+  }
+
   function toggleChat() {
-    $('chatBox').classList.toggle('open');
+    var next = !$('chatBox').classList.contains('open');
+    $('chatBox').classList.toggle('open', next);
+    if (next && $('waBubble')) $('waBubble').classList.remove('open');
   }
 
   function askBot(key) {
@@ -3090,6 +3348,8 @@ window.OB_APP = (function () {
     });
     initTheme();
     initFaqAndBot();
+    renderLogoSlider();
+    renderCalendar();
     checkApiBanner();
     checkPostUpdateNotice();
     if (window.OB_PWA && typeof window.OB_PWA.onUpdate === 'function') {
@@ -3193,6 +3453,13 @@ window.OB_APP = (function () {
     adminGantiPin: adminGantiPin,
     toggleChat: toggleChat,
     askBot: askBot,
+    calPrevMonth: calPrevMonth,
+    calNextMonth: calNextMonth,
+    calGoToday: calGoToday,
+    calSelectDate: calSelectDate,
+    toggleWaBubble: toggleWaBubble,
+    setWaQuickTopic: setWaQuickTopic,
+    sendWaChat: sendWaChat,
     toggleGuideDropdown: toggleGuideDropdown,
     openGuideModal: openGuideModal,
     closeGuideModal: closeGuideModal,

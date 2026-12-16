@@ -7,8 +7,8 @@
  */
 window.OB_CONFIG = {
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxuLEvjzGSDJ2gKtn6uanUOjo9Zrhl0h1OGwaqVEIozI7ClmV2AmmsmziIXC0kXNT9E/exec',
-  APP_VERSION: '2.2.1',
-  APP_UPDATE_NOTE: 'Notifikasi pendaftar anggota baru (Siswa & Guru/TU) dengan tombol 1-klik Approve dan badge antrean petugas.',
+  APP_VERSION: '2.3.0',
+  APP_UPDATE_NOTE: 'Penambahan Kalender Agenda 1 bulan interaktif (Min-Sab), Slider Logo Mitra tak terputus, dan tombol WhatsApp melayang dengan sapaan interaktif.',
   APP_NAME: 'Omah Baca Spensago',
   SCHOOL_NAME: 'SMP Negeri 1 Gondang',
   DISTRICT: 'Kec. Gondang, Kab. Mojokerto, Jawa Timur',

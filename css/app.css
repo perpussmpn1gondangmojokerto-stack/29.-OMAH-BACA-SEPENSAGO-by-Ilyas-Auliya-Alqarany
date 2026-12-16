@@ -1247,17 +1247,17 @@ footer.site-footer a:hover {
   color: var(--pri);
 }
 
-/* Chatbot PUSTAKU */
+/* Chatbot PUSTAKU (digeser rapi di atas Floating WhatsApp CTA) */
 .chat-fab {
   position: fixed;
   right: 16px;
-  bottom: 20px;
+  bottom: 84px;
   z-index: 45;
 }
 
 @media (max-width: 900px) {
   .chat-fab {
-    bottom: 82px;
+    bottom: 146px;
   }
 }
 
@@ -1338,6 +1338,356 @@ footer.site-footer a:hover {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+/* Floating WhatsApp CTA & Gelembung Sapaan Interaktif */
+.wa-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 20px;
+  z-index: 46;
+}
+
+@media (max-width: 900px) {
+  .wa-fab {
+    bottom: 82px;
+  }
+}
+
+.wa-toggle {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 0;
+  background: #25d366;
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(37, 211, 102, 0.38);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.wa-toggle:hover {
+  transform: scale(1.06);
+  box-shadow: 0 10px 28px rgba(37, 211, 102, 0.48);
+}
+
+.wa-bubble {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 66px;
+  width: min(332px, 88vw);
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.wa-bubble.open {
+  display: block;
+}
+
+.wa-bubble-head {
+  background: linear-gradient(135deg, #075e54, #128c7e);
+  color: #ffffff;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.wa-bubble-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+}
+
+.wa-bubble-body {
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.wa-greet {
+  background: var(--surface-soft);
+  border-radius: 12px 12px 12px 2px;
+  padding: 10px 12px;
+  font-size: 0.84rem;
+  color: var(--tx);
+  border: 1px solid var(--bd);
+}
+
+.wa-topics {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wa-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--bd-strong);
+  background: var(--surface);
+  color: var(--tx);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.wa-chip:hover {
+  border-color: #128c7e;
+  color: #075e54;
+  background: var(--ok-soft);
+}
+
+.wa-btn-send {
+  background: #25d366;
+  color: #ffffff;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.wa-btn-send:hover {
+  background: #1ebe5b;
+  transform: translateY(-1px);
+}
+
+/* Infinite Logo Slider (Mitra & Sumber Belajar Resmi) */
+.logo-slider-band {
+  margin-top: 18px;
+  padding: 16px 0 4px;
+}
+
+.logo-slider-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 0.82rem;
+  color: var(--tx-mut);
+  font-weight: 700;
+}
+
+.logo-marquee {
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+  padding: 4px 0;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+}
+
+.logo-track {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  width: max-content;
+  animation: obMarquee 38s linear infinite;
+}
+
+.logo-marquee:hover .logo-track,
+.logo-marquee:focus-within .logo-track {
+  animation-play-state: paused;
+}
+
+@keyframes obMarquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.logo-item {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--bd);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+  color: var(--tx);
+}
+
+.logo-item:hover {
+  transform: translateY(-2px);
+  border-color: var(--pri-mid);
+}
+
+.logo-emblem {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.78rem;
+  flex-shrink: 0;
+  background: var(--pri-soft);
+  color: var(--pri);
+}
+
+.logo-emblem img {
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  object-fit: cover;
+}
+
+/* Calendar Grid 1 Bulan Interaktif */
+.cal-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+@media (min-width: 820px) {
+  .cal-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    align-items: start;
+  }
+}
+
+.cal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.cal-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--pri);
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--tx-mut);
+  text-transform: uppercase;
+}
+
+.cal-weekdays span:first-child {
+  color: var(--err);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cal-day {
+  position: relative;
+  min-height: 42px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--surface-soft);
+  color: var(--tx);
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: all 0.18s ease;
+}
+
+.cal-day:hover:not(:disabled) {
+  border-color: var(--pri-mid);
+  background: var(--pri-soft);
+  color: var(--pri);
+}
+
+.cal-day.is-sun {
+  color: var(--err);
+}
+
+.cal-day.is-muted {
+  background: transparent;
+  color: var(--tx-mut);
+  opacity: 0.35;
+  cursor: default;
+}
+
+.cal-day.is-today {
+  border-color: var(--pri-mid);
+  box-shadow: inset 0 0 0 1px var(--pri-mid);
+}
+
+.cal-day.is-selected {
+  background: var(--pri) !important;
+  color: #ffffff !important;
+  border-color: var(--pri) !important;
+  box-shadow: 0 6px 16px rgba(11, 45, 107, 0.28);
+}
+
+.cal-dots {
+  display: flex;
+  gap: 3px;
+  height: 5px;
+}
+
+.cal-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--acc);
+}
+
+.cal-day.is-selected .cal-dot {
+  background: #ffffff;
+}
+
+.cal-dot-due {
+  background: var(--ok);
+}
+
+.cal-detail-card {
+  display: grid;
+  gap: 10px;
+}
+
+.cal-event-item {
+  border: 1px solid var(--bd);
+  background: var(--surface-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.85rem;
 }
 
 /* Toast Notification */

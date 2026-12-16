@@ -2,10 +2,9 @@
 
 Folder `github/` ini berisi seluruh antarmuka web modern (PWA) **Omah Baca Spensago** yang siap diunggah ke repositori GitHub dan dijalankan via **GitHub Pages** agar dapat diinstal di semua perangkat (**HP Android, iPhone/iPad iOS, Tablet, Laptop, dan PC**).
 
-## Langkah 1 — Hubungkan URL Backend Google Apps Script
-1. Ikuti panduan di [`gas/PANDUAN_DEPLOY_GAS.md`](../gas/PANDUAN_DEPLOY_GAS.md) terlebih dahulu hingga Anda mendapatkan **Web app URL** berakhiran `/exec`.
-2. Buka berkas `js/config.js` di dalam folder ini.
-3. Isi `GAS_API_URL` dengan URL `/exec` tersebut, lalu simpan.
+## Langkah 1 — URL Backend Google Apps Script (Sudah Tertanam)
+Tautan Web App Google Apps Script (`GAS_API_URL`) sudah tertanam di dalam [`js/config.js`](js/config.js), sehingga Siswa, Guru/TU, Petugas, maupun pengunjung langsung terhubung tanpa pengaturan tambahan.
+*(Catatan admin: jika suatu saat membuat deployment GAS Web App baru, cukup perbarui `GAS_API_URL` serta naikkan `APP_VERSION` di `js/config.js` dan `CACHE_NAME` di `sw.js` agar perangkat pengguna otomatis menampilkan notifikasi pembaruan aplikasi.)*
 
 ## Langkah 2 — Upload ke GitHub & Aktifkan GitHub Pages
 1. Buat repositori baru di [GitHub](https://github.com/new) (misal: `omah-baca-spensago`, set **Public**).

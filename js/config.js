@@ -1,13 +1,14 @@
 /**
  * KONFIGURASI UTAMA OMAH BACA SPENSAGO (GITHUB PAGES PWA)
  * -----------------------------------------------------------------------------
- * WAJIB DIISI SETELAH DEPLOY GOOGLE APPS SCRIPT:
- * Tempelkan URL Web App dari Google Apps Script (berakhiran /exec) ke GAS_API_URL.
- * Contoh:
- * GAS_API_URL: 'https://script.google.com/macros/s/AKfycb.../exec'
+ * GAS_API_URL sudah tertanam langsung agar Siswa, Guru/TU, Petugas, dan
+ * pengunjung dapat langsung memakai aplikasi tanpa pengaturan manual.
+ * Saat merilis pembaruan aplikasi, naikkan APP_VERSION & CACHE_NAME di sw.js.
  */
 window.OB_CONFIG = {
-  GAS_API_URL: '',
+  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxuLEvjzGSDJ2gKtn6uanUOjo9Zrhl0h1OGwaqVEIozI7ClmV2AmmsmziIXC0kXNT9E/exec',
+  APP_VERSION: '2.1.0',
+  APP_UPDATE_NOTE: 'Koneksi server sekolah aktif otomatis untuk semua pengguna, beserta notifikasi pembaruan aplikasi.',
   APP_NAME: 'Omah Baca Spensago',
   SCHOOL_NAME: 'SMP Negeri 1 Gondang',
   DISTRICT: 'Kec. Gondang, Kab. Mojokerto, Jawa Timur',

@@ -163,6 +163,72 @@ window.OB_APP = (function () {
     $('installBanner').classList.add('hide');
   }
 
+  // === NOTIFIKASI PEMBARUAN APLIKASI ===
+
+  function showUpdateAvailableBanner(info) {
+    var banner = $('appUpdateBanner');
+    if (!banner) return;
+    if (info && info.version) {
+      if ($('appUpdateTitle')) $('appUpdateTitle').textContent = 'Pembaruan Tersedia (v' + info.version + ')!';
+      if ($('appUpdateDesc')) $('appUpdateDesc').textContent = info.note || 'Versi terbaru Omah Baca Spensago siap digunakan. Muat ulang sekarang agar fitur terbaru aktif.';
+    }
+    banner.classList.remove('hide');
+    toast('Pembaruan aplikasi tersedia! Klik "Perbarui Sekarang".');
+  }
+
+  function dismissUpdateBanner() {
+    if ($('appUpdateBanner')) $('appUpdateBanner').classList.add('hide');
+  }
+
+  function applyAppUpdate() {
+    var btn = $('btnApplyUpdate');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Memuat ulang...';
+    }
+    if (window.OB_PWA && typeof window.OB_PWA.applyUpdate === 'function') {
+      window.OB_PWA.applyUpdate();
+    } else {
+      window.location.reload();
+    }
+  }
+
+  function checkAppUpdates(manual) {
+    if (!window.OB_PWA || typeof window.OB_PWA.checkForUpdates !== 'function') {
+      if (manual) toast('Pemeriksaan pembaruan tidak didukung di peramban ini.');
+      return;
+    }
+    if (manual) toast('Memeriksa pembaruan aplikasi...');
+    window.OB_PWA.checkForUpdates(!!manual).then(function (found) {
+      if (manual && !found) {
+        var ver = (window.OB_CONFIG && window.OB_CONFIG.APP_VERSION) || '';
+        toast('Omah Baca Spensago sudah versi terbaru' + (ver ? ' (v' + ver + ')' : '') + '.');
+      }
+    });
+  }
+
+  function checkPostUpdateNotice() {
+    var curVer = String((window.OB_CONFIG && window.OB_CONFIG.APP_VERSION) || '').trim();
+    if (!curVer) return;
+    if ($('appVersionFooter')) $('appVersionFooter').textContent = 'v' + curVer;
+    if ($('drawerVersionBadge')) $('drawerVersionBadge').textContent = 'v' + curVer;
+    try {
+      var prevVer = localStorage.getItem('ob_seen_app_version') || '';
+      var hadPrior = !!(prevVer || localStorage.getItem('ob_theme') || localStorage.getItem('ob_session') || localStorage.getItem('ob_admin_token'));
+      if (hadPrior && prevVer !== curVer) {
+        if ($('appUpdatedTitle')) $('appUpdatedTitle').textContent = 'Aplikasi Baru Diperbarui ke v' + curVer;
+        if ($('appUpdatedNote')) $('appUpdatedNote').textContent = (window.OB_CONFIG && window.OB_CONFIG.APP_UPDATE_NOTE) || 'Fitur dan perbaikan terbaru telah aktif di perangkat Anda.';
+        if ($('appUpdatedBanner')) $('appUpdatedBanner').classList.remove('hide');
+        toast('Aplikasi diperbarui ke versi v' + curVer + '.');
+      }
+      localStorage.setItem('ob_seen_app_version', curVer);
+    } catch (e) {}
+  }
+
+  function dismissUpdatedNotice() {
+    if ($('appUpdatedBanner')) $('appUpdatedBanner').classList.add('hide');
+  }
+
   // === CONFIG BANNER ===
 
   function checkApiBanner() {
@@ -2446,6 +2512,10 @@ window.OB_APP = (function () {
     initTheme();
     initFaqAndBot();
     checkApiBanner();
+    checkPostUpdateNotice();
+    if (window.OB_PWA && typeof window.OB_PWA.onUpdate === 'function') {
+      window.OB_PWA.onUpdate(showUpdateAvailableBanner);
+    }
     window.OB_PWA.init(updateInstallUi);
     syncAuthUi();
     bootData();
@@ -2460,6 +2530,10 @@ window.OB_APP = (function () {
     goToMemberOrAuth: goToMemberOrAuth,
     handleInstallClick: handleInstallClick,
     dismissInstallBanner: dismissInstallBanner,
+    dismissUpdateBanner: dismissUpdateBanner,
+    applyAppUpdate: applyAppUpdate,
+    checkAppUpdates: checkAppUpdates,
+    dismissUpdatedNotice: dismissUpdatedNotice,
     saveQuickApiUrl: saveQuickApiUrl,
     openAuthModal: openAuthModal,
     closeAuthModal: closeAuthModal,

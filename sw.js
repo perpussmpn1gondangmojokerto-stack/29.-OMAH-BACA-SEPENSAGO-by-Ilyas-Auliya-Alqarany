@@ -4,7 +4,7 @@
  * Permintaan API ke Google Apps Script selalu menuju jaringan agar data selalu real-time.
  */
 
-var CACHE_NAME = 'omah-baca-spensago-v2.0.5';
+var CACHE_NAME = 'omah-baca-spensago-v2.1.0';
 var APP_SHELL = [
   './',
   './index.html',
@@ -24,13 +24,26 @@ var APP_SHELL = [
   './assets/depan-omah-baca.jpg'
 ];
 
+self.addEventListener('message', function (event) {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(APP_SHELL);
+      return Promise.all(
+        APP_SHELL.map(function (url) {
+          return cache.add(new Request(url, { cache: 'reload' })).catch(function () {
+            return cache.add(url);
+          });
+        })
+      );
+    }).then(function () {
+      return self.skipWaiting();
     })
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', function (event) {

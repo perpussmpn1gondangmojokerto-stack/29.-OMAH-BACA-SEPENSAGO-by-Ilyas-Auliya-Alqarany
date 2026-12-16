@@ -184,6 +184,14 @@
         <button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.dismissInstallBanner()">Nanti</button>
       </div>
     </div>
+
+    <div id="appUpdatedBanner" class="banner banner-ok hide" style="margin-top:12px">
+      <div>
+        <strong id="appUpdatedTitle">Aplikasi Berhasil Diperbarui</strong>
+        <p id="appUpdatedNote" style="margin:2px 0 0;font-size:0.85rem;color:var(--tx-mut)"></p>
+      </div>
+      <button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.dismissUpdatedNotice()">Tutup</button>
+    </div>
   </div>
 
   <!-- Portal Baca Online (Terbuka untuk Tamu & Siswa) -->
@@ -500,7 +508,7 @@
           <div><a href="https://www.youtube.com/channel/UChShd5-GylOjw41yAbh4jMQ" target="_blank" rel="noopener">YouTube Perpustakaan</a></div>
         </div>
       </div>
-      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto</p>
+      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto · <span id="appVersionFooter">v2.1.0</span> · <button class="link-btn" type="button" onclick="OB_APP.checkAppUpdates(true)">Cek Pembaruan</button></p>
     </div>
   </footer>
 
@@ -547,6 +555,7 @@
       <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.openGuideModal('pengunjung')">Petunjuk Pengunjung, Siswa/Guru &amp; Petugas</button>
       <a class="drawer-link" href="#petugas" onclick="OB_APP.toggleDrawer(false)">Area Petugas / Admin</a>
       <button id="drawerInstallBtn" class="drawer-link hide" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.handleInstallClick()">Pasang Aplikasi di Perangkat</button>
+      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.checkAppUpdates(true)">Cek Pembaruan Aplikasi (<span id="drawerVersionBadge">v2.1.0</span>)</button>
       <a class="drawer-link" href="https://wa.me/628132530912" target="_blank" rel="noopener">Hubungi Pustakawan (WA)</a>
     </div>
   </div>
@@ -908,6 +917,18 @@
 
   <!-- Wadah Cetak Massal A4 (Aktif Hanya Saat Cetak/PDF) -->
   <div id="printSheet" class="print-sheet" aria-hidden="true"></div>
+
+  <!-- Notifikasi Floating Saat Pembaruan Aplikasi Tersedia -->
+  <div id="appUpdateBanner" class="update-float hide" role="region" aria-live="polite" aria-label="Notifikasi Pembaruan Aplikasi">
+    <div style="flex:1;min-width:210px">
+      <strong id="appUpdateTitle" style="color:var(--pri)">Pembaruan Aplikasi Tersedia!</strong>
+      <p id="appUpdateDesc" style="margin:2px 0 0;font-size:0.84rem;color:var(--tx-mut)">Versi terbaru Omah Baca Spensago siap digunakan. Muat ulang sekarang agar fitur terbaru aktif.</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button id="btnApplyUpdate" class="btn btn-sm" type="button" onclick="OB_APP.applyAppUpdate()">Perbarui Sekarang</button>
+      <button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.dismissUpdateBanner()">Nanti</button>
+    </div>
+  </div>
 
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

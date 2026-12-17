@@ -38,6 +38,7 @@
         <button class="top-strip-btn" type="button" onclick="OB_APP.openGuideModal('pengunjung')">Petunjuk Pengunjung</button>
         <button class="top-strip-btn" type="button" onclick="OB_APP.openGuideModal('siswa')">Petunjuk Siswa &amp; Guru</button>
         <button class="top-strip-btn" type="button" onclick="OB_APP.openGuideModal('petugas')">Petunjuk Petugas</button>
+        <button class="top-strip-btn" type="button" onclick="OB_APP.openSaranModal()">Kotak Saran</button>
         <span>Gondang, Kab. Mojokerto · Layanan 24 Jam</span>
       </div>
     </div>
@@ -498,7 +499,7 @@
           <button class="tab-btn" type="button" data-atab="katalog" onclick="OB_APP.switchAdminTab('katalog')">Katalog &amp; Digital</button>
           <button class="tab-btn" type="button" data-atab="anggota" onclick="OB_APP.switchAdminTab('anggota')">Siswa &amp; Import Excel<span id="admSiswaBadge" class="tab-badge hide">0</span></button>
           <button class="tab-btn" type="button" data-atab="guru" onclick="OB_APP.switchAdminTab('guru')">Keanggotaan Guru &amp; TU<span id="admGuruBadge" class="tab-badge hide">0</span></button>
-          <button class="tab-btn" type="button" data-atab="moderasi" onclick="OB_APP.switchAdminTab('moderasi')">Usulan, Karya &amp; Agenda</button>
+          <button class="tab-btn" type="button" data-atab="moderasi" onclick="OB_APP.switchAdminTab('moderasi')">Usulan, Karya &amp; Agenda<span id="admModerasiBadge" class="tab-badge hide">0</span></button>
           <button class="tab-btn" type="button" data-atab="pengaturan" onclick="OB_APP.switchAdminTab('pengaturan')">Pengaturan &amp; Log</button>
         </div>
 
@@ -541,7 +542,7 @@
           <div><a href="https://www.youtube.com/channel/UChShd5-GylOjw41yAbh4jMQ" target="_blank" rel="noopener">YouTube Perpustakaan</a></div>
         </div>
       </div>
-      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto · <span id="appVersionFooter">v2.4.0</span> · <button class="link-btn" type="button" onclick="OB_APP.checkAppUpdates(true)">Cek Pembaruan</button></p>
+      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto · <span id="appVersionFooter">v2.5.0</span> · <button class="link-btn" type="button" onclick="OB_APP.checkAppUpdates(true)">Cek Pembaruan</button></p>
     </div>
   </footer>
 
@@ -585,10 +586,11 @@
       <a class="drawer-link" href="#karya" onclick="OB_APP.toggleDrawer(false)">Berita &amp; Karya Siswa</a>
       <a class="drawer-link" href="#profil" onclick="OB_APP.toggleDrawer(false)">Profil &amp; Jam Layanan</a>
       <a class="drawer-link" href="#faq" onclick="OB_APP.toggleDrawer(false)">FAQ Bantuan</a>
+      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.openSaranModal()">Kotak Saran &amp; Masukan</button>
       <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.openGuideModal('pengunjung')">Petunjuk Pengunjung, Siswa/Guru &amp; Petugas</button>
       <a class="drawer-link" href="#petugas" onclick="OB_APP.toggleDrawer(false)">Area Petugas / Admin</a>
       <button id="drawerInstallBtn" class="drawer-link hide" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.handleInstallClick()">Pasang Aplikasi di Perangkat</button>
-      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.checkAppUpdates(true)">Cek Pembaruan Aplikasi (<span id="drawerVersionBadge">v2.4.0</span>)</button>
+      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.checkAppUpdates(true)">Cek Pembaruan Aplikasi (<span id="drawerVersionBadge">v2.5.0</span>)</button>
       <a class="drawer-link" href="https://wa.me/628132530912" target="_blank" rel="noopener">Hubungi Pustakawan (WA)</a>
     </div>
   </div>
@@ -1004,6 +1006,122 @@
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn" style="flex:1" type="button" onclick="OB_APP.downloadBookCatalogPng()">Unduh PNG (7,5×12,5 cm)</button>
         <button class="btn btn-outline" style="flex:1" type="button" onclick="OB_APP.printPreviewBookCatalog()">Cetak / PDF (125×75 mm)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah / Edit Agenda Cepat dari Kalender (Khusus Petugas) -->
+  <div id="quickAgendaModal" class="modal-backdrop" onclick="if(event.target===this)OB_APP.closeQuickAgendaModal()">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-head">
+        <div>
+          <strong id="qAgModalTitle" style="font-size:1.1rem;color:var(--pri)">Tambah Agenda / Pengumuman Baru</strong>
+          <div id="qAgModalSub" style="font-size:0.8rem;color:var(--tx-mut);margin-top:2px">Pilih saran template cepat atau tulis catatan pengumuman untuk Guru/TU, Siswa, atau Pengunjung.</div>
+        </div>
+        <button class="icon-btn" type="button" onclick="OB_APP.closeQuickAgendaModal()" aria-label="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <input id="qAgId" type="hidden">
+      <div style="margin-bottom:12px">
+        <div class="field-label" style="margin-bottom:6px">Saran Template Pengumuman Cepat (1-Klik Isi)</div>
+        <div id="qAgTplChips" class="tpl-chips"></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-grid cols-2">
+          <div>
+            <label class="field-label" for="qAgJudul">Judul Agenda / Pengumuman *</label>
+            <input id="qAgJudul" placeholder="Contoh: Rapat Literasi Dewan Guru">
+          </div>
+          <div>
+            <label class="field-label" for="qAgKat">Kategori</label>
+            <select id="qAgKat">
+              <option value="Pengumuman">Pengumuman</option>
+              <option value="Agenda">Agenda</option>
+              <option value="Kegiatan">Kegiatan</option>
+              <option value="Lomba">Lomba</option>
+              <option value="Koleksi">Koleksi</option>
+              <option value="Layanan">Layanan</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid cols-3">
+          <div>
+            <label class="field-label" for="qAgTanggal">Tanggal Mulai *</label>
+            <input id="qAgTanggal" type="date">
+          </div>
+          <div>
+            <label class="field-label" for="qAgTanggalSelesai">Tanggal Selesai (Opsional)</label>
+            <input id="qAgTanggalSelesai" type="date">
+          </div>
+          <div>
+            <label class="field-label" for="qAgWaktu">Jam / Lokasi (Opsional)</label>
+            <input id="qAgWaktu" placeholder="Misal: 08.00 WIB · Perpustakaan">
+          </div>
+        </div>
+        <div class="form-grid cols-2">
+          <div>
+            <label class="field-label" for="qAgSasaran">Ditujukan Kepada</label>
+            <select id="qAgSasaran">
+              <option value="Semua">Semua (Guru, Siswa &amp; User)</option>
+              <option value="Guru">Khusus Guru / TU (Tampil Setelah Login Guru)</option>
+              <option value="Siswa">Khusus Siswa (Tampil Setelah Login Siswa)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="qAgPrioritas">Prioritas Notifikasi</label>
+            <select id="qAgPrioritas">
+              <option value="Normal">Normal</option>
+              <option value="Penting">Penting (Sorot Merah &amp; Toast Pengingat)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="qAgRingkas">Isi Catatan / Pengumuman *</label>
+          <textarea id="qAgRingkas" rows="3" placeholder="Tulis informasi yang akan disampaikan pada tanggal tersebut..."></textarea>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="btnSubmitQuickAgenda" class="btn" style="flex:1" type="button" onclick="OB_APP.submitQuickAgenda()">Terbitkan ke Kalender &amp; Dasbor</button>
+          <button class="btn btn-outline" type="button" onclick="OB_APP.closeQuickAgendaModal()">Batal</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Kotak Saran & Masukan (Khusus Guru/TU & Siswa Login) -->
+  <div id="saranModal" class="modal-backdrop" onclick="if(event.target===this)OB_APP.closeSaranModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <strong style="font-size:1.1rem;color:var(--pri)">Kotak Saran &amp; Usul Agenda</strong>
+          <div style="font-size:0.8rem;color:var(--tx-mut);margin-top:2px">Khusus Guru / TU dan Siswa terdaftar untuk menyampaikan saran kegiatan literasi, pengumuman, atau layanan.</div>
+        </div>
+        <button class="icon-btn" type="button" onclick="OB_APP.closeSaranModal()" aria-label="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="saranIdentityNote" class="banner banner-install" style="margin-bottom:12px;padding:10px 12px;font-size:0.83rem"></div>
+      <div class="form-grid">
+        <div class="form-grid cols-2">
+          <div>
+            <label class="field-label" for="srnKategori">Topik Saran</label>
+            <select id="srnKategori">
+              <option value="Saran Agenda &amp; Kegiatan">Saran Agenda &amp; Kegiatan</option>
+              <option value="Saran Layanan Sirkulasi">Saran Layanan Sirkulasi</option>
+              <option value="Saran Koleksi &amp; Baca Online">Saran Koleksi &amp; Baca Online</option>
+              <option value="Masukan Aplikasi &amp; Lainnya">Masukan Aplikasi &amp; Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="srnTgl">Tanggal Terkait (Opsional)</label>
+            <input id="srnTgl" type="date">
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="srnIsi">Isi Saran / Masukan *</label>
+          <textarea id="srnIsi" rows="4" placeholder="Tuliskan saran agenda, kegiatan literasi, atau masukan layanan..."></textarea>
+        </div>
+        <button id="btnSubmitSaran" class="btn" type="button" onclick="OB_APP.submitSaran()">Kirim Saran ke Pustakawan</button>
       </div>
     </div>
   </div>

@@ -1816,6 +1816,66 @@ footer.site-footer a:hover {
   border-top: 1px dashed var(--bd);
 }
 
+.agenda-foot-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.cal-detail-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  margin-top: 2px;
+  border-top: 1px dashed var(--bd);
+}
+
+.tpl-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tpl-chip {
+  border: 1px solid var(--bd-strong);
+  background: var(--surface-soft);
+  color: var(--pri);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.tpl-chip:hover {
+  background: var(--pri-soft);
+  border-color: var(--pri-mid);
+}
+
+.print-agenda-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+  color: #0f172a;
+}
+
+.print-agenda-table th,
+.print-agenda-table td {
+  border: 0.3mm solid #94a3b8;
+  padding: 2.2mm 2.6mm;
+  text-align: left;
+  vertical-align: top;
+}
+
+.print-agenda-table th {
+  background: #0b2d6b;
+  color: #ffffff;
+  font-weight: 700;
+}
+
 /* Toast Notification */
 .toast {
   position: fixed;

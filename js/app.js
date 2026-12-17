@@ -17,6 +17,10 @@ window.OB_APP = (function () {
   var _cachedBerita = [];
   var _cachedAgenda = [];
   var _adminAgendaList = [];
+  var _pendingQuickAgendaDate = '';
+  var _pendingOpenSaran = false;
+  var _pendingSaranDate = '';
+  var _lastSaranSentAt = 0;
   var _toastQueue = [];
   var _toastTimer = null;
   var _toastActionCb = null;
@@ -53,6 +57,54 @@ window.OB_APP = (function () {
 
   var CAL_MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   var CAL_DAYS_FULL_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+  var AGENDA_TEMPLATES = [
+    {
+      label: 'Rapat Guru / TU',
+      kategori: 'Pengumuman',
+      sasaran: 'Guru',
+      prioritas: 'Penting',
+      waktu: '08.00–09.30 WIB · Ruang Guru / Perpus',
+      judul: 'Rapat Koordinasi Literasi Dewan Guru & TU',
+      ringkas: 'Mohon kehadiran Bapak/Ibu Guru dan Tenaga Kependidikan terkait koordinasi program literasi sekolah dan pemanfaatan koleksi baca.'
+    },
+    {
+      label: 'Gerakan Literasi',
+      kategori: 'Agenda',
+      sasaran: 'Siswa',
+      prioritas: 'Normal',
+      waktu: '07.00–07.15 WIB · Kelas Masing-masing',
+      judul: 'Gerakan 15 Menit Membaca & Resume Harian',
+      ringkas: 'Seluruh siswa Kelas 7, 8, dan 9 diharapkan menyiapkan buku bacaan nonpelajaran atau mengakses Portal Baca Online sebelum jam pertama.'
+    },
+    {
+      label: 'Batas Kembali Buku',
+      kategori: 'Pengumuman',
+      sasaran: 'Siswa',
+      prioritas: 'Penting',
+      waktu: 'Jam Sirkulasi · Meja Perpustakaan',
+      judul: 'Pengingat Pengembalian & Perpanjangan Buku',
+      ringkas: 'Bagi siswa dan guru yang masa pinjam bukunya mendekati jatuh tempo, silakan kembalikan atau perpanjang di meja sirkulasi perpustakaan.'
+    },
+    {
+      label: 'Lomba / Karya',
+      kategori: 'Lomba',
+      sasaran: 'Siswa',
+      prioritas: 'Normal',
+      waktu: 'Batas Pengumpulan 14.00 WIB',
+      judul: 'Pengumpulan Karya & Resensi Buku Siswa',
+      ringkas: 'Kirimkan resensi, puisi, atau cerpen terbaikmu melalui menu Kirim Karya di Akun Anggota Omah Baca Spensago.'
+    },
+    {
+      label: 'Layanan Khusus / Tutup',
+      kategori: 'Layanan',
+      sasaran: 'Semua',
+      prioritas: 'Penting',
+      waktu: 'Seharian · Portal Baca Online 24 Jam',
+      judul: 'Pemberitahuan Jadwal Layanan Perpustakaan Fisik',
+      ringkas: 'Layanan sirkulasi tatap muka dialihkan sementara karena kegiatan sekolah/inventarisasi. Portal Baca Online tetap aktif diakses 24 jam.'
+    }
+  ];
 
   function formatIsoDateLocal(d) {
     var y = d.getFullYear();
@@ -441,6 +493,23 @@ window.OB_APP = (function () {
     if ($('regGuruFields')) $('regGuruFields').classList.toggle('hide', role !== 'Guru');
   }
 
+  function handlePostLoginRedirect(defaultSection) {
+    if (_pendingQuickAgendaDate && window.OB_AUTH.isAdmin()) {
+      var pendDt = _pendingQuickAgendaDate;
+      _pendingQuickAgendaDate = '';
+      openQuickAgendaModal(pendDt);
+      return;
+    }
+    if (_pendingOpenSaran && window.OB_AUTH.isLoggedIn()) {
+      var srnDt = _pendingSaranDate;
+      _pendingOpenSaran = false;
+      _pendingSaranDate = '';
+      openSaranModal(srnDt);
+      return;
+    }
+    navTo(defaultSection);
+  }
+
   function submitLoginGuru() {
     var identitas = ($('loginGuruId').value || '').trim();
     var password = ($('loginGuruPass').value || '').trim();
@@ -459,7 +528,7 @@ window.OB_APP = (function () {
         syncAuthUi();
         bootData();
         toast(res.activatedNow ? 'Akun Guru/TU aktif! Selamat datang, ' + res.user.nama : 'Selamat datang kembali, ' + res.user.nama);
-        navTo('akun');
+        handlePostLoginRedirect('akun');
       })
       .catch(function (err) {
         toast(err.message || 'Gagal masuk akun Guru/TU.');
@@ -495,7 +564,7 @@ window.OB_APP = (function () {
         bootData();
         trackVisitIfNeeded(true);
         toast('Pendaftaran Guru/TU berhasil! Selamat datang, ' + res.user.nama);
-        navTo('akun');
+        handlePostLoginRedirect('akun');
       })
       .catch(function (err) {
         toast(err.message || 'Pendaftaran Guru/TU gagal.');
@@ -540,7 +609,7 @@ window.OB_APP = (function () {
         bootData();
         trackVisitIfNeeded(true);
         toast(res.activatedNow ? 'Akun berhasil diaktivasi! Selamat datang, ' + res.user.nama : 'Selamat datang kembali, ' + res.user.nama);
-        navTo('akun');
+        handlePostLoginRedirect('akun');
       })
       .catch(function (err) {
         toast(err.message || 'Gagal masuk akun siswa.');
@@ -577,7 +646,7 @@ window.OB_APP = (function () {
         bootData();
         trackVisitIfNeeded(true);
         toast('Pendaftaran berhasil! Selamat datang, ' + res.user.nama);
-        navTo('akun');
+        handlePostLoginRedirect('akun');
       })
       .catch(function (err) {
         toast(err.message || 'Pendaftaran gagal.');
@@ -603,7 +672,7 @@ window.OB_APP = (function () {
         syncAuthUi();
         bootData();
         toast('Berhasil masuk ke Portal Petugas.');
-        navTo('petugas');
+        handlePostLoginRedirect('petugas');
       })
       .catch(function (err) {
         toast(err.message || 'PIN petugas salah.');
@@ -914,10 +983,84 @@ window.OB_APP = (function () {
       '<h4 class="agenda-card-title">' + esc(item.judul) + '</h4>' +
       '<p class="agenda-card-desc">' + esc(item.ringkasan) + '</p>' +
       '<div class="agenda-card-foot">' +
-        '<small style="color:var(--tx-mut)">Kode: ' + esc(item.id || '-') + '</small>' +
+        '<div class="agenda-foot-actions">' +
+          '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.copyAgendaText(\'' + esc(item.id) + '\')">Salin</button>' +
+          '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.shareAgendaWa(\'' + esc(item.id) + '\')">Bagikan WA</button>' +
+        '</div>' +
         '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.jumpToCalendarDate(\'' + esc(start) + '\')">Lihat di Kalender</button>' +
       '</div>' +
     '</article>';
+  }
+
+  function findAgendaById(id) {
+    var all = (_cachedAgenda || [])
+      .concat(_cachedBerita || [])
+      .concat(_adminAgendaList || [])
+      .concat((_studentDashData && _studentDashData.agendaKhusus) || []);
+    for (var i = 0; i < all.length; i++) {
+      if (all[i] && all[i].id === id) return all[i];
+    }
+    return null;
+  }
+
+  function formatAgendaShareText(item) {
+    var sas = item.sasaran === 'Guru'
+      ? 'Khusus Guru & TU'
+      : (item.sasaran === 'Siswa' ? 'Khusus Siswa' : 'Guru, Siswa & Pengunjung');
+    var lines = [
+      '*PENGUMUMAN OMAH BACA SPENSAGO*',
+      '(' + (item.kategori || 'Pengumuman') + (item.prioritas === 'Penting' ? ' - PENTING' : '') + ')',
+      '',
+      '*Judul:* ' + item.judul,
+      '*Tanggal:* ' + formatAgendaDateLabel(item)
+    ];
+    if (item.waktu) lines.push('*Waktu/Lokasi:* ' + item.waktu);
+    lines.push('*Sasaran:* ' + sas);
+    lines.push('*Catatan:* ' + item.ringkasan);
+    lines.push('');
+    lines.push('_Perpustakaan Digital SMP Negeri 1 Gondang_');
+    return lines.join('\n');
+  }
+
+  function copyAgendaText(id) {
+    var item = findAgendaById(id);
+    if (!item) return;
+    var text = formatAgendaShareText(item);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text)
+        .then(function () { toast('Teks pengumuman disalin! Siap ditempel ke grup WhatsApp.'); })
+        .catch(function () { fallbackCopyText(text); });
+    } else {
+      fallbackCopyText(text);
+    }
+  }
+
+  function fallbackCopyText(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      toast('Teks pengumuman disalin! Siap ditempel ke grup WhatsApp.');
+    } catch (e) {
+      toast('Salin manual gagal; gunakan tombol Bagikan WA.');
+    }
+  }
+
+  function shareAgendaWa(id) {
+    var item = findAgendaById(id);
+    if (!item) return;
+    shareAgendaObjectWa(item);
+  }
+
+  function shareAgendaObjectWa(item) {
+    if (!item) return;
+    var text = formatAgendaShareText(item);
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
   }
 
   function filterActiveUpcomingAgendas(list, todayIso) {
@@ -960,6 +1103,7 @@ window.OB_APP = (function () {
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
         (todayCount ? '<span class="tag tag-ok">Hari Ini: ' + todayCount + '</span>' : '') +
         '<span class="tag">Terjadwal: ' + active.length + '</span>' +
+        '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.openSaranModal()">Beri Saran</button>' +
         '<a class="btn btn-soft btn-sm" href="#karya">Buka Kalender</a>' +
       '</div>' +
     '</div>';
@@ -1110,6 +1254,13 @@ window.OB_APP = (function () {
         '<h3>' + esc(n.judul) + '</h3>' +
         (n.waktu ? '<div style="font-size:0.78rem;color:var(--pri);font-weight:700;margin-bottom:4px">' + esc(n.waktu) + '</div>' : '') +
         '<p>' + esc(n.ringkasan) + '</p>' +
+        '<div class="card-footer">' +
+          '<div class="agenda-foot-actions">' +
+            '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.copyAgendaText(\'' + esc(n.id) + '\')">Salin</button>' +
+            '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.shareAgendaWa(\'' + esc(n.id) + '\')">Bagikan WA</button>' +
+          '</div>' +
+          '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.jumpToCalendarDate(\'' + esc(normalizeCalendarKey(n.tanggal)) + '\')">Kalender</button>' +
+        '</div>' +
       '</article>';
     }
     $('beritaGrid').innerHTML = html;
@@ -1905,6 +2056,22 @@ window.OB_APP = (function () {
       });
       html += '</tbody></table></div>';
     }
+
+    var mySaran = d.saranSaya || [];
+    html += '<hr style="border:0;border-top:1px solid var(--bd);margin:18px 0">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+        '<h4 style="margin:0">Riwayat Kotak Saran &amp; Usul Agenda Anda</h4>' +
+        '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.openSaranModal()">Kirim Saran Baru</button>' +
+      '</div>';
+    if (!mySaran.length) {
+      html += '<p style="color:var(--tx-mut);margin:0">Anda belum pernah mengirim saran layanan atau usul agenda.</p>';
+    } else {
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Topik</th><th>Isi Saran</th><th>Tanggal</th><th>Status</th><th>Tanggapan</th></tr></thead><tbody>';
+      mySaran.forEach(function (sr) {
+        html += '<tr><td>' + esc(sr.kategori) + '</td><td>' + esc(sr.isiSaran) + '</td><td>' + esc(sr.tgl) + '</td><td><span class="tag">' + esc(sr.status) + '</span></td><td>' + esc(sr.tanggapan || '-') + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
     $('stab-usulan').innerHTML = html;
   }
 
@@ -2041,6 +2208,8 @@ window.OB_APP = (function () {
     setTabBadgeCount('admSirkulasiBadge', reqs.length);
     setTabBadgeCount('admSiswaBadge', pendingSiswaCnt);
     setTabBadgeCount('admGuruBadge', pendingGuruCnt);
+    var modCount = (ant.pendingSaran || 0) + (ant.pendingUsulan || 0) + (ant.pendingKarya || 0);
+    setTabBadgeCount('admModerasiBadge', modCount);
 
     if (_prevPendingLoanCount !== null && reqs.length > _prevPendingLoanCount) {
       toast('Notifikasi: Ada ' + reqs.length + ' pengajuan peminjaman baru menunggu Approve!', { queue: true });
@@ -2055,7 +2224,8 @@ window.OB_APP = (function () {
     if (!box) return;
     var agToday = ant.agendaHariIni || 0;
     var agNext = ant.agendaMendatang || 0;
-    if (!reqs.length && !regs.length && !agToday) {
+    var srnCnt = ant.pendingSaran || 0;
+    if (!reqs.length && !regs.length && !agToday && !srnCnt) {
       box.classList.add('hide');
       box.innerHTML = '';
       return;
@@ -2105,13 +2275,14 @@ window.OB_APP = (function () {
     var summaryParts = [];
     if (regs.length) summaryParts.push(regs.length + ' pendaftar baru');
     if (reqs.length) summaryParts.push(reqs.length + ' pengajuan pinjam');
+    if (srnCnt) summaryParts.push(srnCnt + ' saran baru');
     if (agToday) summaryParts.push(agToday + ' agenda hari ini');
     if (!summaryParts.length) summaryParts.push('Pantau agenda terjadwal');
 
-    var agendaStrip = (agToday || agNext)
+    var agendaStrip = (agToday || agNext || srnCnt)
       ? '<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:0.83rem;color:var(--tx-mut)">' +
-          '<span>Agenda/Pengumuman Aktif: <strong>' + agToday + ' hari ini</strong> · <strong>' + agNext + ' mendatang</strong></span>' +
-          '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.switchAdminTab(\'moderasi\')">Kelola Agenda</button>' +
+          '<span>Agenda Aktif: <strong>' + agToday + ' hari ini</strong> · <strong>' + agNext + ' mendatang</strong>' + (srnCnt ? ' · <strong>' + srnCnt + ' saran belum dibaca</strong>' : '') + '</span>' +
+          '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.switchAdminTab(\'moderasi\')">Kelola Agenda &amp; Saran</button>' +
         '</div>'
       : '';
 
@@ -3192,13 +3363,36 @@ window.OB_APP = (function () {
 
   // --- Admin Tab: Moderasi Usulan, Karya & Berita ---
 
+  function buildTemplateChipsHtml(mode) {
+    return AGENDA_TEMPLATES.map(function (t, idx) {
+      return '<button class="tpl-chip" type="button" onclick="OB_APP.applyAgendaTemplate(\'' + mode + '\',' + idx + ')">' + esc(t.label) + '</button>';
+    }).join('');
+  }
+
+  function applyAgendaTemplate(mode, idx) {
+    var t = AGENDA_TEMPLATES[idx];
+    if (!t) return;
+    var p = mode === 'quick' ? 'qAg' : 'admBrt';
+    if ($(p + 'Judul')) $(p + 'Judul').value = t.judul;
+    if ($(p + 'Kat')) $(p + 'Kat').value = t.kategori;
+    if ($(p + 'Sasaran')) $(p + 'Sasaran').value = t.sasaran;
+    if ($(p + 'Prioritas')) $(p + 'Prioritas').value = t.prioritas;
+    if ($(p + 'Waktu')) $(p + 'Waktu').value = t.waktu;
+    if ($(p + 'Ringkas')) $(p + 'Ringkas').value = t.ringkas;
+    toast('Template "' + t.label + '" diterapkan. Silakan sesuaikan bila perlu.');
+  }
+
   function renderAdminModerasiTab() {
     var todayIso = formatIsoDateLocal(new Date());
     $('atab-moderasi').innerHTML =
       '<div class="panel" style="margin-bottom:16px">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
           '<h3 id="admBrtFormTitle" style="margin:0">Terbitkan Berita, Agenda &amp; Catatan Pengumuman</h3>' +
           '<button id="btnAdmBatalEditBerita" class="btn btn-outline btn-sm hide" type="button" onclick="OB_APP.adminResetBeritaForm()">Batal Edit</button>' +
+        '</div>' +
+        '<div style="margin-bottom:12px">' +
+          '<div class="field-label" style="margin-bottom:6px">Saran Template Pengumuman Cepat (1-Klik Isi)</div>' +
+          '<div id="admBrtTplChips" class="tpl-chips">' + buildTemplateChipsHtml('admin') + '</div>' +
         '</div>' +
         '<input id="admBrtId" type="hidden">' +
         '<div class="form-grid cols-2" style="margin-bottom:10px">' +
@@ -3219,6 +3413,10 @@ window.OB_APP = (function () {
           '<button id="btnAdmSimpanBerita" class="btn" type="button" onclick="OB_APP.adminSimpanBerita()">Terbitkan Agenda / Pengumuman</button>' +
         '</div>' +
         '<div id="admBrtListWrap" style="margin-top:16px"></div>' +
+      '</div>' +
+      '<div class="panel" style="margin-bottom:16px">' +
+        '<h3 style="margin:0 0 10px">Kotak Saran &amp; Masukan (Guru &amp; Siswa)</h3>' +
+        '<div id="admSrnWrap">Memuat...</div>' +
       '</div>' +
       '<div class="panel" style="margin-bottom:16px">' +
         '<h3 style="margin:0 0 10px">Moderasi Usulan Buku Siswa</h3>' +
@@ -3247,11 +3445,33 @@ window.OB_APP = (function () {
             '<td><div style="display:flex;gap:4px;flex-wrap:wrap"><span class="tag">' + esc(b.kategori) + '</span>' + getSasaranBadgeHtml(b.sasaran) + '</div></td>' +
             '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
               '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminEditBerita(\'' + esc(b.id) + '\')">Edit</button>' +
+              '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.shareAgendaWa(\'' + esc(b.id) + '\')">WA</button>' +
               '<button class="btn btn-danger btn-sm" type="button" onclick="OB_APP.adminHapusBerita(\'' + esc(b.id) + '\')">Hapus</button>' +
             '</td></tr>';
         });
         html += '</tbody></table></div>';
         $('admBrtListWrap').innerHTML = html;
+      })
+      .catch(function () {});
+
+    window.OB_API.call('getAdminSaran', { page: 1, limit: 25 }, { cacheKey: 'admin:srn', forceRefresh: !!force })
+      .then(function (res) {
+        var rows = res.items || [];
+        if (!$('admSrnWrap')) return;
+        if (!rows.length) { $('admSrnWrap').innerHTML = '<p style="color:var(--tx-mut);margin:0">Belum ada saran masuk.</p>'; return; }
+        var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>Tanggal &amp; Pengirim</th><th>Topik &amp; Isi Saran</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+        rows.forEach(function (sr) {
+          html += '<tr>' +
+            '<td><strong>' + esc(sr.nama) + '</strong> <span class="tag">' + esc(sr.role) + '</span><br><small style="color:var(--tx-mut)">' + esc(sr.tgl) + '</small></td>' +
+            '<td><strong>' + esc(sr.kategori) + '</strong><br><small>' + esc(sr.isiSaran) + '</small>' + (sr.tanggapan ? '<br><small style="color:var(--ok)">Balasan: ' + esc(sr.tanggapan) + '</small>' : '') + '</td>' +
+            '<td><span class="tag ' + (sr.status === 'Selesai' ? 'tag-ok' : (sr.status === 'Baru' ? 'tag-warn' : '')) + '">' + esc(sr.status) + '</span></td>' +
+            '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+              '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.adminTanggapiSaran(\'' + esc(sr.id) + '\',\'Ditinjau\')">Tinjau</button>' +
+              '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminTanggapiSaran(\'' + esc(sr.id) + '\',\'Selesai\')">Tanggapi</button>' +
+            '</td></tr>';
+        });
+        html += '</tbody></table></div>';
+        $('admSrnWrap').innerHTML = html;
       })
       .catch(function () {});
 
@@ -3334,53 +3554,225 @@ window.OB_APP = (function () {
     $('admBrtJudul').focus();
   }
 
-  function adminSimpanBerita() {
-    var id = ($('admBrtId') ? $('admBrtId').value : '').trim();
-    var judul = ($('admBrtJudul').value || '').trim();
-    var kategori = $('admBrtKat').value;
-    var tanggal = ($('admBrtTanggal') ? $('admBrtTanggal').value : '').trim();
-    var tanggalSelesai = ($('admBrtTanggalSelesai') ? $('admBrtTanggalSelesai').value : '').trim();
-    var waktu = ($('admBrtWaktu') ? $('admBrtWaktu').value : '').trim();
-    var sasaran = $('admBrtSasaran') ? $('admBrtSasaran').value : 'Semua';
-    var prioritas = $('admBrtPrioritas') ? $('admBrtPrioritas').value : 'Normal';
-    var ringkasan = ($('admBrtRingkas').value || '').trim();
-
-    if (!judul || !ringkasan) {
+  function validateAndSaveAgendaPayload(berita, onSuccess, btnEl) {
+    if (!berita.judul || !berita.ringkasan) {
       toast('Judul dan isi catatan/pengumuman wajib diisi.');
       return;
     }
-    if (!tanggal) {
+    if (!berita.tanggal) {
       toast('Pilih tanggal agenda terlebih dahulu.');
       return;
     }
-    if (tanggalSelesai && tanggalSelesai < tanggal) {
+    if (berita.tanggalSelesai && berita.tanggalSelesai < berita.tanggal) {
       toast('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.');
       return;
     }
-
-    window.OB_API.call('simpanBerita', {
-      berita: {
-        id: id || undefined,
-        judul: judul,
-        kategori: kategori,
-        tanggal: tanggal,
-        tanggalSelesai: tanggalSelesai,
-        waktu: waktu,
-        sasaran: sasaran,
-        prioritas: prioritas,
-        ringkasan: ringkasan
-      }
-    })
+    if (btnEl) btnEl.disabled = true;
+    window.OB_API.call('simpanBerita', { berita: berita })
       .then(function (res) {
-        adminResetBeritaForm();
         clearAgendaToastMemory();
         window.OB_API.clearCache('public:');
         window.OB_API.clearCache('admin:');
         window.OB_API.clearCache('member:');
+        var shareSnapshot = {
+          id: res.id || berita.id || '',
+          judul: berita.judul,
+          kategori: berita.kategori,
+          tanggal: berita.tanggal,
+          tanggalSelesai: berita.tanggalSelesai,
+          waktu: berita.waktu,
+          sasaran: berita.sasaran,
+          prioritas: berita.prioritas,
+          ringkasan: berita.ringkasan
+        };
+        toast(res.message, {
+          isAgenda: true,
+          duration: 7500,
+          actionLabel: 'Bagikan WA',
+          onAction: function () { shareAgendaObjectWa(shareSnapshot); }
+        });
+        if (typeof onSuccess === 'function') onSuccess(res);
+        if (window.OB_AUTH.isAdmin()) {
+          loadAdminModerasiData(true);
+          refreshAdminNotifs(false);
+        }
+        refreshPublicContent();
+      })
+      .catch(function (err) { toast(err.message); })
+      .finally(function () { if (btnEl) btnEl.disabled = false; });
+  }
+
+  function adminSimpanBerita() {
+    var payload = {
+      id: ($('admBrtId') ? $('admBrtId').value : '').trim() || undefined,
+      judul: ($('admBrtJudul').value || '').trim(),
+      kategori: $('admBrtKat').value,
+      tanggal: ($('admBrtTanggal') ? $('admBrtTanggal').value : '').trim(),
+      tanggalSelesai: ($('admBrtTanggalSelesai') ? $('admBrtTanggalSelesai').value : '').trim(),
+      waktu: ($('admBrtWaktu') ? $('admBrtWaktu').value : '').trim(),
+      sasaran: $('admBrtSasaran') ? $('admBrtSasaran').value : 'Semua',
+      prioritas: $('admBrtPrioritas') ? $('admBrtPrioritas').value : 'Normal',
+      ringkasan: ($('admBrtRingkas').value || '').trim()
+    };
+    validateAndSaveAgendaPayload(payload, function () {
+      adminResetBeritaForm();
+    }, $('btnAdmSimpanBerita'));
+  }
+
+  function requestQuickAgendaForDate(isoDate) {
+    var k = normalizeCalendarKey(isoDate) || formatIsoDateLocal(new Date());
+    if (window.OB_AUTH.isAdmin()) {
+      openQuickAgendaModal(k);
+      return;
+    }
+    _pendingQuickAgendaDate = k;
+    openAuthModal('admin');
+    toast('Masuk dengan PIN Petugas untuk menambah agenda pada ' + formatFullDateId(k) + '.');
+  }
+
+  function openQuickAgendaModal(isoDate, editId) {
+    var modal = $('quickAgendaModal');
+    if (!modal) return;
+    if (!window.OB_AUTH.isAdmin()) {
+      requestQuickAgendaForDate(isoDate);
+      return;
+    }
+    if ($('qAgTplChips')) $('qAgTplChips').innerHTML = buildTemplateChipsHtml('quick');
+    var editItem = editId ? findAgendaById(editId) : null;
+    if (editItem) {
+      $('qAgId').value = editItem.id || '';
+      $('qAgJudul').value = editItem.judul || '';
+      $('qAgKat').value = editItem.kategori || 'Pengumuman';
+      $('qAgTanggal').value = normalizeCalendarKey(editItem.tanggal) || formatIsoDateLocal(new Date());
+      $('qAgTanggalSelesai').value = normalizeCalendarKey(editItem.tanggalSelesai) || '';
+      $('qAgWaktu').value = editItem.waktu || '';
+      $('qAgSasaran').value = editItem.sasaran || 'Semua';
+      $('qAgPrioritas').value = editItem.prioritas || 'Normal';
+      $('qAgRingkas').value = editItem.ringkasan || '';
+      if ($('qAgModalTitle')) $('qAgModalTitle').textContent = 'Ubah Agenda / Pengumuman (' + editItem.id + ')';
+      if ($('btnSubmitQuickAgenda')) $('btnSubmitQuickAgenda').textContent = 'Simpan Perubahan Agenda';
+    } else {
+      var targetIso = normalizeCalendarKey(isoDate) || _calSelectedDate || formatIsoDateLocal(new Date());
+      $('qAgId').value = '';
+      $('qAgJudul').value = '';
+      $('qAgKat').value = 'Pengumuman';
+      $('qAgTanggal').value = targetIso;
+      $('qAgTanggalSelesai').value = '';
+      $('qAgWaktu').value = '';
+      $('qAgSasaran').value = 'Semua';
+      $('qAgPrioritas').value = 'Normal';
+      $('qAgRingkas').value = '';
+      if ($('qAgModalTitle')) $('qAgModalTitle').textContent = 'Tambah Agenda Baru (' + formatFullDateId(targetIso) + ')';
+      if ($('btnSubmitQuickAgenda')) $('btnSubmitQuickAgenda').textContent = 'Terbitkan ke Kalender & Dasbor';
+    }
+    modal.classList.add('open');
+    if ($('qAgJudul')) $('qAgJudul').focus();
+  }
+
+  function closeQuickAgendaModal() {
+    if ($('quickAgendaModal')) $('quickAgendaModal').classList.remove('open');
+  }
+
+  function submitQuickAgenda() {
+    var payload = {
+      id: ($('qAgId') ? $('qAgId').value : '').trim() || undefined,
+      judul: ($('qAgJudul').value || '').trim(),
+      kategori: $('qAgKat').value,
+      tanggal: ($('qAgTanggal').value || '').trim(),
+      tanggalSelesai: ($('qAgTanggalSelesai').value || '').trim(),
+      waktu: ($('qAgWaktu').value || '').trim(),
+      sasaran: $('qAgSasaran').value,
+      prioritas: $('qAgPrioritas').value,
+      ringkasan: ($('qAgRingkas').value || '').trim()
+    };
+    validateAndSaveAgendaPayload(payload, function () {
+      closeQuickAgendaModal();
+      _calSelectedDate = payload.tanggal;
+      var pts = payload.tanggal.split('-');
+      if (pts.length === 3) {
+        _calYear = parseInt(pts[0], 10);
+        _calMonth = parseInt(pts[1], 10) - 1;
+      }
+    }, $('btnSubmitQuickAgenda'));
+  }
+
+  function openSaranModal(tglOpt) {
+    var modal = $('saranModal');
+    if (!modal) return;
+    var tglClean = normalizeCalendarKey(tglOpt) || '';
+    if (!window.OB_AUTH.isLoggedIn()) {
+      _pendingOpenSaran = true;
+      _pendingSaranDate = tglClean;
+      openAuthModal('siswa');
+      toast('Masuk sebagai Guru / TU atau Siswa terlebih dahulu untuk mengirim saran.');
+      return;
+    }
+    var user = window.OB_AUTH.getUser();
+    var noteBox = $('saranIdentityNote');
+    if (noteBox && user) {
+      noteBox.innerHTML = '<div><strong>Mengirim sebagai:</strong> ' + esc(user.nama || user.subjek) + ' (' + esc(user.role || 'Anggota') + ')</div>';
+    }
+    if ($('srnTgl')) $('srnTgl').value = tglClean;
+    if ($('srnIsi')) $('srnIsi').value = '';
+    modal.classList.add('open');
+    if ($('srnIsi')) $('srnIsi').focus();
+  }
+
+  function closeSaranModal() {
+    if ($('saranModal')) $('saranModal').classList.remove('open');
+  }
+
+  function submitSaran() {
+    if (!window.OB_AUTH.isLoggedIn()) {
+      openSaranModal($('srnTgl') ? $('srnTgl').value : '');
+      return;
+    }
+    var nowMs = Date.now();
+    if (_lastSaranSentAt && (nowMs - _lastSaranSentAt) < 15000) {
+      toast('Tunggu beberapa detik sebelum mengirim saran berikutnya.');
+      return;
+    }
+    var isi = ($('srnIsi') ? $('srnIsi').value : '').trim();
+    if (isi.length < 5) {
+      toast('Tuliskan isi saran atau masukan minimal 5 karakter.');
+      return;
+    }
+    var payload = {
+      kategori: $('srnKategori') ? $('srnKategori').value : 'Saran Agenda & Kegiatan',
+      tanggalTerkait: $('srnTgl') ? $('srnTgl').value : '',
+      isiSaran: isi
+    };
+    var btn = $('btnSubmitSaran');
+    if (btn) btn.disabled = true;
+    window.OB_API.call('kirimSaran', payload)
+      .then(function (res) {
+        _lastSaranSentAt = Date.now();
+        closeSaranModal();
         toast(res.message);
+        if (window.OB_AUTH.isMember()) {
+          window.OB_API.clearCache('member:dash');
+          loadStudentDashboard(true);
+        }
+        if (window.OB_AUTH.isAdmin()) {
+          window.OB_API.clearCache('admin:');
+          loadAdminModerasiData(true);
+          refreshAdminNotifs(false);
+        }
+      })
+      .catch(function (err) { toast(err.message); })
+      .finally(function () { if (btn) btn.disabled = false; });
+  }
+
+  function adminTanggapiSaran(id, status) {
+    var tanggapan = status === 'Selesai'
+      ? (prompt('Tulis balasan / tindak lanjut pustakawan (opsional):', 'Terima kasih atas sarannya, akan kami tindak lanjuti.') || '')
+      : 'Sedang ditinjau pustakawan.';
+    window.OB_API.call('tanggapiSaran', { id: id, status: status, tanggapan: tanggapan })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
         loadAdminModerasiData(true);
         refreshAdminNotifs(false);
-        refreshPublicContent();
       })
       .catch(function (err) { toast(err.message); });
   }
@@ -3580,6 +3972,7 @@ window.OB_APP = (function () {
       var end = normalizeCalendarKey(b.tanggalSelesai) || start;
       if (end < start) end = start;
       var evt = {
+        id: b.id || '',
         kind: 'agenda',
         tag: b.kategori || 'Agenda',
         title: b.judul,
@@ -3715,10 +4108,19 @@ window.OB_APP = (function () {
       : new Date();
     var selEvents = evMap[_calSelectedDate] || [];
     var selEventsHtml = '';
+    var isAdm = window.OB_AUTH.isAdmin();
     if (!selEvents.length) {
       selEventsHtml = '<p style="margin:0;color:var(--tx-mut);font-size:0.86rem">Tidak ada agenda literasi atau batas peminjaman tercatat pada tanggal ini.</p>';
     } else {
       selEvents.forEach(function (ev) {
+        var evActions = '';
+        if (ev.kind === 'agenda' && ev.id) {
+          evActions = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+            '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.copyAgendaText(\'' + esc(ev.id) + '\')">Salin</button>' +
+            '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.shareAgendaWa(\'' + esc(ev.id) + '\')">Bagikan WA</button>' +
+            (isAdm ? '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.openQuickAgendaModal(\'\',\'' + esc(ev.id) + '\')">Edit</button>' : '') +
+          '</div>';
+        }
         selEventsHtml += '<div class="cal-event-item' + (ev.urgent ? ' is-urgent' : '') + '">' +
           '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">' +
             '<span class="tag ' + (ev.kind === 'due' ? 'tag-ok' : 'tag-warn') + '">' + esc(ev.tag) + '</span>' +
@@ -3728,6 +4130,7 @@ window.OB_APP = (function () {
           '<div><strong>' + esc(ev.title) + '</strong></div>' +
           (ev.waktu ? '<div style="font-size:0.78rem;color:var(--pri);font-weight:700;margin-top:2px">' + esc(ev.waktu) + '</div>' : '') +
           (ev.desc ? '<div style="color:var(--tx-mut);margin-top:3px">' + esc(ev.desc) + '</div>' : '') +
+          evActions +
         '</div>';
       });
     }
@@ -3739,6 +4142,7 @@ window.OB_APP = (function () {
           '<button class="icon-btn" style="width:32px;height:32px" type="button" onclick="OB_APP.calPrevMonth()" aria-label="Bulan Sebelumnya">&lsaquo;</button>' +
           '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.calGoToday()">Hari Ini</button>' +
           '<button class="icon-btn" style="width:32px;height:32px" type="button" onclick="OB_APP.calNextMonth()" aria-label="Bulan Berikutnya">&rsaquo;</button>' +
+          '<button class="btn btn-soft btn-sm" type="button" onclick="OB_APP.printMonthAgenda()" title="Cetak Rekap Agenda Bulan Ini">Cetak</button>' +
         '</div>' +
       '</div>' +
       '<div class="cal-weekdays"><span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span></div>' +
@@ -3750,6 +4154,10 @@ window.OB_APP = (function () {
       '</div>' +
     '</div>';
 
+    var addAgendaBtn = isAdm
+      ? '<button class="btn btn-sm" type="button" onclick="OB_APP.openQuickAgendaModal(\'' + esc(_calSelectedDate) + '\')">+ Tambah Agenda di Tanggal Ini</button>'
+      : '<button class="btn btn-sm" type="button" onclick="OB_APP.requestQuickAgendaForDate(\'' + esc(_calSelectedDate) + '\')">+ Tambah Agenda (Petugas)</button>';
+
     var rightPanel = '<div class="panel cal-detail-card">' +
       '<div>' +
         '<div class="eyebrow" style="margin-bottom:4px">Detail Tanggal Pilihan</div>' +
@@ -3758,9 +4166,72 @@ window.OB_APP = (function () {
       '</div>' +
       '<hr style="border:0;border-top:1px solid var(--bd);margin:2px 0">' +
       selEventsHtml +
+      '<div class="cal-detail-actions">' +
+        addAgendaBtn +
+        '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.openSaranModal(\'' + esc(_calSelectedDate) + '\')">Beri Saran / Usul Agenda</button>' +
+      '</div>' +
     '</div>';
 
     wrap.innerHTML = leftPanel + rightPanel;
+  }
+
+  function printMonthAgenda() {
+    var mmStr = String(_calMonth + 1);
+    if (mmStr.length < 2) mmStr = '0' + mmStr;
+    var daysCnt = new Date(_calYear, _calMonth + 1, 0).getDate();
+    var ddEnd = String(daysCnt);
+    if (ddEnd.length < 2) ddEnd = '0' + ddEnd;
+    var monthFirstIso = _calYear + '-' + mmStr + '-01';
+    var monthLastIso = _calYear + '-' + mmStr + '-' + ddEnd;
+
+    var source = (_cachedAgenda && _cachedAgenda.length) ? _cachedAgenda : (_cachedBerita || []);
+    var monthRows = source.filter(function (b) {
+      var start = normalizeCalendarKey(b.tanggal);
+      if (!start) return false;
+      var end = normalizeCalendarKey(b.tanggalSelesai) || start;
+      return start <= monthLastIso && end >= monthFirstIso;
+    }).sort(function (a, b) {
+      var da = normalizeCalendarKey(a.tanggal) || '';
+      var db = normalizeCalendarKey(b.tanggal) || '';
+      return da < db ? -1 : (da > db ? 1 : 0);
+    });
+
+    if (!monthRows.length) {
+      toast('Belum ada agenda atau pengumuman pada bulan ' + CAL_MONTHS_ID[_calMonth] + ' ' + _calYear + '.');
+      return;
+    }
+
+    var dynStyle = $('dynamicPrintPageStyle');
+    if (dynStyle) {
+      dynStyle.textContent = '@media print { @page { size: A4 portrait; margin: 10mm; } }';
+    }
+    var sheet = $('printSheet');
+    if (!sheet) return;
+    var tahun = new Date().getFullYear();
+    var tglCetak = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    var rowsHtml = monthRows.map(function (b, idx) {
+      var sas = b.sasaran === 'Guru' ? 'Khusus Guru/TU' : (b.sasaran === 'Siswa' ? 'Khusus Siswa' : 'Semua');
+      return '<tr>' +
+        '<td>' + (idx + 1) + '</td>' +
+        '<td><strong>' + esc(formatAgendaDateLabel(b)) + '</strong>' + (b.waktu ? '<br><small>' + esc(b.waktu) + '</small>' : '') + '</td>' +
+        '<td>' + esc(b.kategori || 'Pengumuman') + (b.prioritas === 'Penting' ? ' (PENTING)' : '') + '</td>' +
+        '<td>' + esc(sas) + '</td>' +
+        '<td><strong>' + esc(b.judul) + '</strong><br>' + esc(b.ringkasan) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    sheet.innerHTML = '<div class="print-page a4-p">' +
+      '<div class="print-page-head">' +
+        '<div><strong>REKAP AGENDA &amp; PENGUMUMAN ' + esc(CAL_MONTHS_ID[_calMonth].toUpperCase() + ' ' + _calYear) + '</strong> — SMP Negeri 1 Gondang</div>' +
+        '<div>Total: ' + monthRows.length + ' agenda</div>' +
+      '</div>' +
+      '<div style="flex:1"><table class="print-agenda-table"><thead><tr><th style="width:26px">No</th><th style="width:155px">Tanggal &amp; Waktu</th><th style="width:92px">Kategori</th><th style="width:88px">Sasaran</th><th>Judul &amp; Catatan Pengumuman</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' +
+      '<div class="print-page-footer">' +
+        '<div><strong>Omah Baca Spensago</strong> by Ilyas Auliya Alqarany @' + tahun + '</div>' +
+        '<div>Dicetak: ' + esc(tglCetak) + ' · Kertas A4 Portrait</div>' +
+      '</div>' +
+    '</div>';
+    setTimeout(function () { window.print(); }, 180);
   }
 
   // === FLOATING WHATSAPP CTA ===
@@ -3940,6 +4411,18 @@ window.OB_APP = (function () {
     adminEditBerita: adminEditBerita,
     adminResetBeritaForm: adminResetBeritaForm,
     adminHapusBerita: adminHapusBerita,
+    applyAgendaTemplate: applyAgendaTemplate,
+    requestQuickAgendaForDate: requestQuickAgendaForDate,
+    openQuickAgendaModal: openQuickAgendaModal,
+    closeQuickAgendaModal: closeQuickAgendaModal,
+    submitQuickAgenda: submitQuickAgenda,
+    openSaranModal: openSaranModal,
+    closeSaranModal: closeSaranModal,
+    submitSaran: submitSaran,
+    adminTanggapiSaran: adminTanggapiSaran,
+    copyAgendaText: copyAgendaText,
+    shareAgendaWa: shareAgendaWa,
+    printMonthAgenda: printMonthAgenda,
     dismissToast: dismissToast,
     runToastAction: runToastAction,
     jumpToCalendarDate: jumpToCalendarDate,

@@ -1677,6 +1677,10 @@ footer.site-footer a:hover {
   background: var(--ok);
 }
 
+.cal-dot-urgent {
+  background: var(--err);
+}
+
 .cal-detail-card {
   display: grid;
   gap: 10px;
@@ -1690,6 +1694,128 @@ footer.site-footer a:hover {
   font-size: 0.85rem;
 }
 
+.cal-event-item.is-urgent {
+  border-color: rgba(185, 28, 28, 0.35);
+  background: var(--err-soft);
+}
+
+/* Papan Agenda & Pengumuman Dasbor */
+.agenda-dash {
+  margin-top: 18px;
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.agenda-dash-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.agenda-dash-title {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--pri);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agenda-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 680px) {
+  .agenda-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1040px) {
+  .agenda-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.agenda-card {
+  background: var(--surface-soft);
+  border: 1px solid var(--bd);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: all 0.2s ease;
+}
+
+.agenda-card:hover {
+  border-color: var(--pri-mid);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.agenda-card.is-today {
+  border-color: var(--pri-mid);
+  background: var(--pri-soft);
+}
+
+.agenda-card.is-urgent {
+  border-color: rgba(185, 28, 28, 0.45);
+  background: var(--err-soft);
+}
+
+.agenda-card-meta {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.agenda-card-title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--tx);
+  line-height: 1.35;
+}
+
+.agenda-card-date {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--pri);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agenda-card-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--tx-mut);
+  line-height: 1.48;
+  flex: 1;
+}
+
+.agenda-card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px dashed var(--bd);
+}
+
 /* Toast Notification */
 .toast {
   position: fixed;
@@ -1698,18 +1824,68 @@ footer.site-footer a:hover {
   transform: translateX(-50%);
   background: #0f172a;
   color: #ffffff;
-  padding: 11px 18px;
+  padding: 11px 16px;
   border-radius: 12px;
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   font-weight: 600;
   z-index: 90;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
-  max-width: 92vw;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  max-width: min(520px, 92vw);
   display: none;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .toast.show {
-  display: block;
+  display: flex;
+}
+
+.toast.is-agenda {
+  background: #0b2d6b;
+  border-color: rgba(245, 184, 0, 0.7);
+}
+
+.toast-body {
+  flex: 1;
+  line-height: 1.4;
+}
+
+.toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.toast-btn {
+  border: 0;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--acc);
+  color: var(--acc-tx);
+  transition: all 0.18s ease;
+}
+
+.toast-btn:hover {
+  filter: brightness(1.06);
+}
+
+.toast-close {
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border-radius: 8px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
 }
 
 .hide {

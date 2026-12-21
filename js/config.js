@@ -7,8 +7,8 @@
  */
 window.OB_CONFIG = {
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxuLEvjzGSDJ2gKtn6uanUOjo9Zrhl0h1OGwaqVEIozI7ClmV2AmmsmziIXC0kXNT9E/exec',
-  APP_VERSION: '2.5.0',
-  APP_UPDATE_NOTE: 'Penambahan tombol Tambah Agenda langsung dari klik tanggal Kalender lengkap saran template cepat, Kotak Saran (khusus akun Guru/TU & Siswa), Bagikan Pengumuman ke WhatsApp, dan Cetak Rekap Agenda Bulanan.',
+  APP_VERSION: '2.6.0',
+  APP_UPDATE_NOTE: 'Penambahan tombol Aktifkan All pada aksi keanggotaan Kartu & Kelola (Siswa & Guru/TU) serta menu Backup & Restore database dalam format JSON & ZIP.',
   APP_NAME: 'Omah Baca Spensago',
   SCHOOL_NAME: 'SMP Negeri 1 Gondang',
   DISTRICT: 'Kec. Gondang, Kab. Mojokerto, Jawa Timur',

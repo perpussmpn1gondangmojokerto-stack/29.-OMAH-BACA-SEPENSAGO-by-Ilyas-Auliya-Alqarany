@@ -500,6 +500,7 @@
           <button class="tab-btn" type="button" data-atab="anggota" onclick="OB_APP.switchAdminTab('anggota')">Siswa &amp; Import Excel<span id="admSiswaBadge" class="tab-badge hide">0</span></button>
           <button class="tab-btn" type="button" data-atab="guru" onclick="OB_APP.switchAdminTab('guru')">Keanggotaan Guru &amp; TU<span id="admGuruBadge" class="tab-badge hide">0</span></button>
           <button class="tab-btn" type="button" data-atab="moderasi" onclick="OB_APP.switchAdminTab('moderasi')">Usulan, Karya &amp; Agenda<span id="admModerasiBadge" class="tab-badge hide">0</span></button>
+          <button class="tab-btn" type="button" data-atab="backup" onclick="OB_APP.switchAdminTab('backup')">Backup &amp; Restore</button>
           <button class="tab-btn" type="button" data-atab="pengaturan" onclick="OB_APP.switchAdminTab('pengaturan')">Pengaturan &amp; Log</button>
         </div>
 
@@ -508,6 +509,7 @@
         <div id="atab-anggota" class="hide"></div>
         <div id="atab-guru" class="hide"></div>
         <div id="atab-moderasi" class="hide"></div>
+        <div id="atab-backup" class="hide"></div>
         <div id="atab-pengaturan" class="hide"></div>
       </div>
     </div>
@@ -542,7 +544,7 @@
           <div><a href="https://www.youtube.com/channel/UChShd5-GylOjw41yAbh4jMQ" target="_blank" rel="noopener">YouTube Perpustakaan</a></div>
         </div>
       </div>
-      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto · <span id="appVersionFooter">v2.5.0</span> · <button class="link-btn" type="button" onclick="OB_APP.checkAppUpdates(true)">Cek Pembaruan</button></p>
+      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto · <span id="appVersionFooter">v2.6.0</span> · <button class="link-btn" type="button" onclick="OB_APP.checkAppUpdates(true)">Cek Pembaruan</button></p>
     </div>
   </footer>
 
@@ -590,7 +592,7 @@
       <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.openGuideModal('pengunjung')">Petunjuk Pengunjung, Siswa/Guru &amp; Petugas</button>
       <a class="drawer-link" href="#petugas" onclick="OB_APP.toggleDrawer(false)">Area Petugas / Admin</a>
       <button id="drawerInstallBtn" class="drawer-link hide" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.handleInstallClick()">Pasang Aplikasi di Perangkat</button>
-      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.checkAppUpdates(true)">Cek Pembaruan Aplikasi (<span id="drawerVersionBadge">v2.5.0</span>)</button>
+      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.checkAppUpdates(true)">Cek Pembaruan Aplikasi (<span id="drawerVersionBadge">v2.6.0</span>)</button>
       <a class="drawer-link" href="https://wa.me/628132530912" target="_blank" rel="noopener">Hubungi Pustakawan (WA)</a>
     </div>
   </div>

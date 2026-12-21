@@ -21,6 +21,7 @@ window.OB_APP = (function () {
   var _pendingOpenSaran = false;
   var _pendingSaranDate = '';
   var _lastSaranSentAt = 0;
+  var _restorePreviewState = null;
   var _toastQueue = [];
   var _toastTimer = null;
   var _toastActionCb = null;
@@ -2143,6 +2144,7 @@ window.OB_APP = (function () {
         renderAdminAnggotaTab();
         renderAdminGuruTab();
         renderAdminModerasiTab();
+        renderAdminBackupTab();
         renderAdminPengaturanTab(d);
       })
       .catch(function (err) {
@@ -2234,7 +2236,10 @@ window.OB_APP = (function () {
 
     var regListHtml = '';
     if (regs.length) {
-      regListHtml += '<div style="margin-top:12px;font-size:0.84rem;font-weight:700;color:var(--pri)">Pendaftar Anggota Baru (' + regs.length + ')</div><div class="notif-list">';
+      regListHtml += '<div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+        '<span style="font-size:0.84rem;font-weight:700;color:var(--pri)">Pendaftar Anggota Baru (' + regs.length + ')</span>' +
+        (regs.length > 1 ? '<button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminApproveSemuaPendaftar()">Approve Semua Pendaftar (' + regs.length + ')</button>' : '') +
+      '</div><div class="notif-list">';
       regs.slice(0, 10).forEach(function (reg) {
         var isGr = reg.role === 'Guru';
         var roleTag = isGr ? '<span class="tag tag-warn">Guru/TU</span>' : '<span class="tag">Siswa</span>';
@@ -2301,8 +2306,8 @@ window.OB_APP = (function () {
     document.querySelectorAll('[data-atab]').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-atab') === tab);
     });
-    ['sirkulasi', 'katalog', 'anggota', 'guru', 'moderasi', 'pengaturan'].forEach(function (t) {
-      $('atab-' + t).classList.toggle('hide', t !== tab);
+    ['sirkulasi', 'katalog', 'anggota', 'guru', 'moderasi', 'backup', 'pengaturan'].forEach(function (t) {
+      if ($('atab-' + t)) $('atab-' + t).classList.toggle('hide', t !== tab);
     });
   }
 
@@ -2748,6 +2753,13 @@ window.OB_APP = (function () {
             '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.adminPrintMassCards()">Cetak Kartu Massal (PDF)</button>' +
           '</div>' +
         '</div>' +
+        '<div class="bulk-action-bar">' +
+          '<div style="font-size:0.84rem"><strong>Aktivasi Massal Keanggotaan Siswa</strong><br><span style="color:var(--tx-mut);font-size:0.79rem">Mengaktifkan semua akun Siswa berstatus BelumAktivasi / Menunggu sesuai filter di atas.</span></div>' +
+          '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+            '<label class="inline-check"><input id="admAngIncludeNonaktif" type="checkbox"> Sertakan Nonaktif</label>' +
+            '<button id="btnAktifkanAllSiswa" class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminAktifkanSemua(\'Siswa\')">Aktifkan All Siswa</button>' +
+          '</div>' +
+        '</div>' +
         '<div id="admAngTableWrap">Memuat...</div>' +
       '</div>';
 
@@ -2798,6 +2810,13 @@ window.OB_APP = (function () {
           '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
             buildPaperSelectHtml('admGuruPrintPaper') +
             '<button class="btn btn-acc btn-sm" type="button" onclick="OB_APP.adminPrintMassCards(\'Guru\')">Cetak Semua Kartu Guru &amp; TU (PDF)</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="bulk-action-bar">' +
+          '<div style="font-size:0.84rem"><strong>Aktivasi Massal Keanggotaan Guru &amp; TU</strong><br><span style="color:var(--tx-mut);font-size:0.79rem">Mengaktifkan semua akun Guru &amp; TU berstatus BelumAktivasi / Menunggu sesuai filter di atas.</span></div>' +
+          '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+            '<label class="inline-check"><input id="admGuruIncludeNonaktif" type="checkbox"> Sertakan Nonaktif</label>' +
+            '<button id="btnAktifkanAllGuru" class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminAktifkanSemua(\'Guru\')">Aktifkan All Guru &amp; TU</button>' +
           '</div>' +
         '</div>' +
         '<div id="admGuruTableWrap">Memuat...</div>' +
@@ -3158,7 +3177,8 @@ window.OB_APP = (function () {
     var colNama = isGuruList ? 'Nama Guru / TU' : 'Nama';
     var colUnit = isGuruList ? 'Jabatan / Mapel' : 'Kelas / Tingkat';
     var headWa = isGuruList ? '<th>WhatsApp</th>' : '';
-    var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>' + colId + '</th><th>' + colNama + '</th><th>' + colUnit + '</th>' + headWa + '<th>Status Akun</th><th>Kartu &amp; Kelola</th></tr></thead><tbody>';
+    var roleArg = isGuruList ? 'Guru' : 'Siswa';
+    var html = '<div class="table-wrap"><table class="data-table"><thead><tr><th>' + colId + '</th><th>' + colNama + '</th><th>' + colUnit + '</th>' + headWa + '<th>Status Akun</th><th><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>Kartu &amp; Kelola</span><button class="btn btn-ok btn-sm" type="button" onclick="OB_APP.adminAktifkanSemua(\'' + roleArg + '\')">Aktifkan All</button></div></th></tr></thead><tbody>';
     rows.forEach(function (a, idx) {
       var badgeCls = a.statusAkun === 'Aktif' ? 'tag-ok' : (a.statusAkun === 'Menunggu' ? 'tag-warn' : (a.statusAkun === 'Nonaktif' ? 'tag-err' : ''));
       var namaCell = isGuruList
@@ -3280,6 +3300,57 @@ window.OB_APP = (function () {
         window.OB_API.clearCache('public:');
         loadAdminAnggota(_adminAnggotaPage, true);
         loadAdminGuru(_adminGuruPage, true);
+        refreshAdminNotifs(false);
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function adminAktifkanSemua(roleTarget) {
+    var isGuru = roleTarget === 'Guru';
+    var q = isGuru
+      ? ($('admGuruQ') ? $('admGuruQ').value : '').trim()
+      : ($('admAngQ') ? $('admAngQ').value : '').trim();
+    var tkt = isGuru ? '' : ($('admAngFilterTingkat') ? $('admAngFilterTingkat').value : '');
+    var st = isGuru
+      ? ($('admGuruFilterStatus') ? $('admGuruFilterStatus').value : '')
+      : ($('admAngFilterStatus') ? $('admAngFilterStatus').value : '');
+    var incNon = isGuru
+      ? !!($('admGuruIncludeNonaktif') && $('admGuruIncludeNonaktif').checked)
+      : !!($('admAngIncludeNonaktif') && $('admAngIncludeNonaktif').checked);
+    var labelTarget = isGuru ? 'Guru & TU' : ('Siswa' + (tkt ? ' (' + tkt + ')' : ''));
+    var scopeDesc = incNon ? 'termasuk akun Nonaktif' : 'berstatus BelumAktivasi & Menunggu (akun Nonaktif tetap aman)';
+    if (!confirm('Aktifkan semua akun ' + labelTarget + ' ' + scopeDesc + '?')) return;
+
+    var btn = isGuru ? $('btnAktifkanAllGuru') : $('btnAktifkanAllSiswa');
+    if (btn) btn.disabled = true;
+    window.OB_API.call('aktifkanSemuaAnggota', {
+      role: roleTarget,
+      tingkat: tkt,
+      statusFilter: st,
+      q: q,
+      includeNonaktif: incNon
+    })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('public:');
+        loadAdminAnggota(_adminAnggotaPage, true);
+        loadAdminGuru(_adminGuruPage, true);
+        refreshAdminNotifs(false);
+      })
+      .catch(function (err) { toast(err.message); })
+      .finally(function () { if (btn) btn.disabled = false; });
+  }
+
+  function adminApproveSemuaPendaftar() {
+    if (!confirm('Approve dan aktifkan semua pendaftar baru yang berstatus Menunggu ACC?')) return;
+    window.OB_API.call('aktifkanSemuaAnggota', { statusFilter: 'Menunggu', includeNonaktif: false })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache('admin:');
+        window.OB_API.clearCache('public:');
+        loadAdminAnggota(1, true);
+        loadAdminGuru(1, true);
         refreshAdminNotifs(false);
       })
       .catch(function (err) { toast(err.message); });
@@ -3813,6 +3884,281 @@ window.OB_APP = (function () {
         refreshPublicContent();
       })
       .catch(function (err) { toast(err.message); });
+  }
+
+  // --- Admin Tab: Backup & Restore (JSON & ZIP) ---
+
+  var BACKUP_SHEET_LIST = [
+    'Buku', 'Anggota', 'Peminjaman', 'KoleksiDigital', 'Favorit',
+    'Usulan', 'Config', 'Berita', 'KaryaSiswa', 'Booking',
+    'Pengunjung', 'Saran', 'Log'
+  ];
+
+  function renderAdminBackupTab() {
+    var wrap = $('atab-backup');
+    if (!wrap) return;
+    _restorePreviewState = null;
+
+    var sheetChecks = BACKUP_SHEET_LIST.map(function (name) {
+      return '<label class="backup-sheet-chip"><input type="checkbox" class="bkp-sheet-chk" value="' + esc(name) + '" checked><span>' + esc(name) + '</span></label>';
+    }).join('');
+
+    wrap.innerHTML =
+      '<div class="form-grid cols-2">' +
+        '<div class="panel">' +
+          '<h3 style="margin:0 0 6px">Backup Database Perpustakaan</h3>' +
+          '<p style="margin:0 0 12px;font-size:0.84rem;color:var(--tx-mut)">Unduh salinan data Google Sheets dalam format <strong>JSON</strong> (restore instan) atau <strong>ZIP</strong> (berisi <code>manifest.json</code>, <code>backup-full.json</code>, &amp; file <code>.csv</code> per sheet siap buka di Excel).</p>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
+            '<span class="field-label" style="margin:0">Pilih Sheet yang Di-Backup</span>' +
+            '<div style="display:flex;gap:6px">' +
+              '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.toggleAllBackupSheets(true)">Pilih Semua</button>' +
+              '<button class="btn btn-outline btn-sm" type="button" onclick="OB_APP.toggleAllBackupSheets(false)">Kosongkan</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="backup-sheet-grid" style="margin-bottom:12px">' + sheetChecks + '</div>' +
+          '<div class="banner banner-install" style="padding:10px 12px;font-size:0.8rem;margin-bottom:14px">' +
+            '<div><strong>Perlindungan Keamanan:</strong> Sheet <code>Sesi</code> dan kunci rahasia <code>ADMIN_PIN_HASH</code> otomatis dikecualikan dari ekspor.</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button id="btnBackupJson" class="btn" style="flex:1" type="button" onclick="OB_APP.adminDownloadBackup(\'json\')">Unduh Backup JSON (.json)</button>' +
+            '<button id="btnBackupZip" class="btn btn-acc" style="flex:1" type="button" onclick="OB_APP.adminDownloadBackup(\'zip\')">Unduh Backup ZIP (.zip)</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="panel">' +
+          '<h3 style="margin:0 0 6px">Restore Database (JSON / ZIP)</h3>' +
+          '<p style="margin:0 0 12px;font-size:0.84rem;color:var(--tx-mut)">Unggah file backup <code>.json</code> atau <code>.zip</code> untuk melihat pratinjau isi data sebelum memulihkan ke Google Sheets.</p>' +
+          '<div id="backupDropzone" class="dropzone" onclick="document.getElementById(\'backupFileInput\').click()">' +
+            '<input id="backupFileInput" type="file" accept=".json,.zip" class="hide" onchange="OB_APP.handleBackupFile(this.files[0])">' +
+            '<div style="color:var(--pri-mid);margin-bottom:6px">' + iconSvg('upload', 28) + '</div>' +
+            '<strong>Klik untuk memilih file Backup (.json / .zip), atau tarik ke sini</strong>' +
+            '<p style="margin:4px 0 0;font-size:0.8rem;color:var(--tx-mut)">Format teks NIS/WA &amp; tanggal otomatis dipulihkan aman sesuai standar <code>Setup.gs</code>.</p>' +
+          '</div>' +
+          '<div id="backupRestorePreview" class="hide" style="margin-top:14px"></div>' +
+        '</div>' +
+      '</div>';
+
+    bindDropzone('backupDropzone', handleBackupFile);
+  }
+
+  function toggleAllBackupSheets(checked) {
+    document.querySelectorAll('.bkp-sheet-chk').forEach(function (cb) {
+      cb.checked = !!checked;
+    });
+  }
+
+  function getSelectedBackupSheets() {
+    var list = [];
+    document.querySelectorAll('.bkp-sheet-chk').forEach(function (cb) {
+      if (cb.checked) list.push(cb.value);
+    });
+    return list;
+  }
+
+  function triggerBlobDownload(filename, blob) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function base64ToBlob(b64, mimeType) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mimeType || 'application/octet-stream' });
+  }
+
+  function arrayBufferToBase64(buf) {
+    var bytes = new Uint8Array(buf);
+    var chunks = [];
+    var step = 8192;
+    for (var i = 0; i < bytes.length; i += step) {
+      var slice = bytes.subarray(i, Math.min(i + step, bytes.length));
+      chunks.push(String.fromCharCode.apply(null, slice));
+    }
+    return btoa(chunks.join(''));
+  }
+
+  function adminDownloadBackup(format) {
+    var sheets = getSelectedBackupSheets();
+    if (!sheets.length) {
+      toast('Pilih minimal 1 sheet untuk di-backup.');
+      return;
+    }
+    var btn = format === 'zip' ? $('btnBackupZip') : $('btnBackupJson');
+    if (btn) btn.disabled = true;
+    toast('Menyiapkan arsip backup ' + format.toUpperCase() + '...');
+
+    window.OB_API.call('exportBackup', { format: format, sheets: sheets })
+      .then(function (res) {
+        if (res.format === 'zip') {
+          var zipBlob = base64ToBlob(res.base64, res.mimeType || 'application/zip');
+          triggerBlobDownload(res.fileName || 'backup-omah-baca.zip', zipBlob);
+        } else {
+          var jsonStr = JSON.stringify(res.backup || {}, null, 2);
+          var jsonBlob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+          triggerBlobDownload(res.fileName || 'backup-omah-baca.json', jsonBlob);
+        }
+        toast('Backup ' + format.toUpperCase() + ' berhasil diunduh (' + (res.fileName || '') + ').');
+      })
+      .catch(function (err) { toast(err.message || 'Gagal mengekspor backup.'); })
+      .finally(function () { if (btn) btn.disabled = false; });
+  }
+
+  function handleBackupFile(file) {
+    if (!file) return;
+    var name = String(file.name || '').toLowerCase();
+    var prevEl = $('backupRestorePreview');
+    if (!prevEl) return;
+
+    if (name.slice(-5) === '.json') {
+      var rJson = new FileReader();
+      rJson.onload = function (ev) {
+        try {
+          var parsed = JSON.parse(String(ev.target.result || '{}'));
+          if (!parsed || !parsed.sheets || typeof parsed.sheets !== 'object') {
+            throw new Error('Struktur file JSON bukan format backup Omah Baca Spensago.');
+          }
+          _restorePreviewState = {
+            fileName: file.name,
+            format: 'json',
+            backup: parsed
+          };
+          renderBackupPreview();
+        } catch (err) {
+          _restorePreviewState = null;
+          prevEl.classList.add('hide');
+          toast(err.message || 'File JSON tidak valid.');
+        }
+      };
+      rJson.readAsText(file, 'UTF-8');
+      return;
+    }
+
+    if (name.slice(-4) === '.zip') {
+      prevEl.classList.remove('hide');
+      prevEl.innerHTML = '<p style="margin:0;color:var(--tx-mut)">Membaca &amp; memverifikasi arsip ZIP di server...</p>';
+      var rZip = new FileReader();
+      rZip.onload = function (ev) {
+        var b64 = arrayBufferToBase64(ev.target.result);
+        window.OB_API.call('previewBackupZip', { base64: b64 })
+          .then(function (res) {
+            _restorePreviewState = {
+              fileName: file.name,
+              format: 'zip',
+              backup: res.backup
+            };
+            renderBackupPreview();
+          })
+          .catch(function (err) {
+            _restorePreviewState = null;
+            prevEl.classList.add('hide');
+            toast(err.message || 'Gagal membaca file ZIP backup.');
+          });
+      };
+      rZip.readAsArrayBuffer(file);
+      return;
+    }
+
+    toast('Format file tidak didukung. Pilih file backup .json atau .zip.');
+  }
+
+  function renderBackupPreview() {
+    var prevEl = $('backupRestorePreview');
+    if (!prevEl || !_restorePreviewState || !_restorePreviewState.backup) return;
+    var b = _restorePreviewState.backup;
+    var sheetNames = Object.keys(b.sheets || {}).filter(function (n) {
+      return BACKUP_SHEET_LIST.indexOf(n) > -1;
+    });
+    if (!sheetNames.length) {
+      prevEl.classList.add('hide');
+      toast('Tidak ada sheet yang dikenali di dalam file backup.');
+      return;
+    }
+
+    var sheetListHtml = sheetNames.map(function (name) {
+      var rows = (b.sheets[name] && b.sheets[name].rows) || [];
+      return '<label class="backup-sheet-chip"><input type="checkbox" class="rst-sheet-chk" value="' + esc(name) + '" checked><span>' + esc(name) + ' (' + rows.length + ')</span></label>';
+    }).join('');
+
+    prevEl.classList.remove('hide');
+    prevEl.innerHTML =
+      '<div style="padding:12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--bd);margin-bottom:12px">' +
+        '<div><strong>Pratinjau File:</strong> ' + esc(_restorePreviewState.fileName) + ' <span class="tag">' + esc(_restorePreviewState.format.toUpperCase()) + '</span></div>' +
+        '<div style="font-size:0.8rem;color:var(--tx-mut);margin-top:4px">Aplikasi: ' + esc(b.app || 'Omah Baca Spensago') + ' · Skema: ' + esc(b.schemaVersion || '-') + ' · Ekspor: ' + esc(b.exportedAt || '-') + '</div>' +
+      '</div>' +
+      '<div style="margin-bottom:10px"><div class="field-label" style="margin-bottom:6px">Sheet yang Akan Dipulihkan</div><div class="backup-sheet-grid">' + sheetListHtml + '</div></div>' +
+      '<div style="margin-bottom:10px">' +
+        '<label class="field-label" for="restoreModeSelect">Mode Pemulihan Data</label>' +
+        '<select id="restoreModeSelect" onchange="OB_APP.toggleRestoreConfirmBox()">' +
+          '<option value="merge">Gabung / Aman (Merge — Tambah &amp; perbarui ID/NIS tanpa menghapus data lama)</option>' +
+          '<option value="replace">Timpa Penuh (Replace — Kosongkan sheet terpilih lalu isi ulang dari backup)</option>' +
+        '</select>' +
+      '</div>' +
+      '<div id="restoreDangerConfirmBox" class="restore-danger-box hide" style="margin-bottom:10px">' +
+        '<div style="font-size:0.82rem;color:var(--err);font-weight:700;margin-bottom:6px">Perhatian: Mode Timpa Penuh akan mengganti seluruh isi data pada sheet terpilih (PIN Petugas &amp; Sesi tetap aman dipertahankan).</div>' +
+        '<label class="inline-check" style="margin-bottom:8px"><input id="restoreReplaceAgree" type="checkbox"> Saya mengerti data lama pada sheet terpilih akan ditimpa.</label>' +
+        '<input id="restoreConfirmWord" placeholder="Ketik RESTORE untuk konfirmasi timpa penuh">' +
+      '</div>' +
+      '<div style="font-size:0.79rem;color:var(--tx-mut);margin-bottom:10px">Keamanan: <code>ADMIN_PIN_HASH</code> dan sesi aktif Petugas otomatis dipertahankan agar tidak terkunci.</div>' +
+      '<button id="btnExecRestore" class="btn btn-ok" style="width:100%" type="button" onclick="OB_APP.adminExecuteRestore()">Jalankan Restore Data</button>';
+  }
+
+  function toggleRestoreConfirmBox() {
+    var mode = $('restoreModeSelect') ? $('restoreModeSelect').value : 'merge';
+    if ($('restoreDangerConfirmBox')) {
+      $('restoreDangerConfirmBox').classList.toggle('hide', mode !== 'replace');
+    }
+  }
+
+  function adminExecuteRestore() {
+    if (!_restorePreviewState || !_restorePreviewState.backup) {
+      toast('Pilih file backup terlebih dahulu.');
+      return;
+    }
+    var sheets = [];
+    document.querySelectorAll('.rst-sheet-chk').forEach(function (cb) {
+      if (cb.checked) sheets.push(cb.value);
+    });
+    if (!sheets.length) {
+      toast('Pilih minimal 1 sheet untuk dipulihkan.');
+      return;
+    }
+    var mode = $('restoreModeSelect') ? $('restoreModeSelect').value : 'merge';
+    if (mode === 'replace') {
+      if (!$('restoreReplaceAgree') || !$('restoreReplaceAgree').checked) {
+        toast('Centang kotak konfirmasi sebelum menjalankan mode Timpa Penuh.');
+        return;
+      }
+      var kw = ($('restoreConfirmWord') ? $('restoreConfirmWord').value : '').trim().toUpperCase();
+      if (kw !== 'RESTORE') {
+        toast('Ketik RESTORE dengan benar untuk melanjutkan mode Timpa Penuh.');
+        return;
+      }
+    }
+
+    var btn = $('btnExecRestore');
+    if (btn) btn.disabled = true;
+    toast('Memulihkan ' + sheets.length + ' sheet (' + mode + ')...');
+    window.OB_API.call('restoreBackup', {
+      mode: mode,
+      sheets: sheets,
+      backup: _restorePreviewState.backup
+    })
+      .then(function (res) {
+        toast(res.message);
+        window.OB_API.clearCache();
+        loadAdminDashboard(true);
+        bootData();
+      })
+      .catch(function (err) { toast(err.message || 'Restore gagal diproses.'); })
+      .finally(function () { if (btn) btn.disabled = false; });
   }
 
   // --- Admin Tab: Pengaturan & Log ---
@@ -4393,8 +4739,15 @@ window.OB_APP = (function () {
     commitGuruExcelImport: commitGuruExcelImport,
     adminSimpanGuru: adminSimpanGuru,
     adminUbahStatus: adminUbahStatus,
+    adminAktifkanSemua: adminAktifkanSemua,
+    adminApproveSemuaPendaftar: adminApproveSemuaPendaftar,
     adminApprovePendaftar: adminApprovePendaftar,
     adminRejectPendaftar: adminRejectPendaftar,
+    toggleAllBackupSheets: toggleAllBackupSheets,
+    adminDownloadBackup: adminDownloadBackup,
+    handleBackupFile: handleBackupFile,
+    toggleRestoreConfirmBox: toggleRestoreConfirmBox,
+    adminExecuteRestore: adminExecuteRestore,
     toggleEditRoleFields: toggleEditRoleFields,
     openEditMember: openEditMember,
     closeEditMember: closeEditMember,

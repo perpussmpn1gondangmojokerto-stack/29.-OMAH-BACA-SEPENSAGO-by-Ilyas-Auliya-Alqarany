@@ -1876,6 +1876,74 @@ footer.site-footer a:hover {
   font-weight: 700;
 }
 
+/* Bilah Aksi Massal Anggota & Panel Backup/Restore */
+.bulk-action-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--ok-soft);
+  border: 1px solid rgba(15, 118, 110, 0.28);
+  margin-bottom: 14px;
+}
+
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--tx);
+  cursor: pointer;
+}
+
+.inline-check input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--pri);
+}
+
+.backup-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.backup-sheet-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--surface-soft);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.backup-sheet-chip:hover {
+  border-color: var(--pri-mid);
+  background: var(--pri-soft);
+}
+
+.backup-sheet-chip input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--pri);
+}
+
+.restore-danger-box {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--err-soft);
+  border: 1px solid rgba(185, 28, 28, 0.35);
+}
+
 /* Toast Notification */
 .toast {
   position: fixed;

@@ -108,10 +108,16 @@
 
   <!-- Hero Section -->
   <section class="hero" id="home">
+    <div class="hero-glow-tr" aria-hidden="true"></div>
+    <div class="hero-glow-bl" aria-hidden="true"></div>
     <div class="container hero-grid">
-      <div>
+      <div class="hero-content">
         <div class="hero-kicker">Kreatif · Inovatif · Tanggap · Aktif</div>
         <h1>Omah Baca <span>Spensago</span></h1>
+        <div class="hero-typing-row">
+          <span class="hero-typing-label">Layanan Unggulan:</span>
+          <span class="hero-typing-wrap"><span id="heroTypingText" class="hero-typing-text">Portal Baca Online 24 Jam</span><span class="hero-cursor" aria-hidden="true"></span></span>
+        </div>
         <p>Perpustakaan Digital SMP Negeri 1 Gondang, Kab. Mojokerto. Pengunjung bebas menikmati <strong>Portal Baca Online</strong> secara langsung, sementara Katalog OPAC, Kartu Anggota Digital, dan Layanan Peminjaman terbuka khusus melalui Akun Anggota (Siswa &amp; Guru/TU).</p>
         <div class="hero-cta">
           <a class="btn btn-acc" href="#baca-online">
@@ -544,7 +550,7 @@
           <div><a href="https://www.youtube.com/channel/UChShd5-GylOjw41yAbh4jMQ" target="_blank" rel="noopener">YouTube Perpustakaan</a></div>
         </div>
       </div>
-      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto · <span id="appVersionFooter">v2.6.0</span> · <button class="link-btn" type="button" onclick="OB_APP.checkAppUpdates(true)">Cek Pembaruan</button></p>
+      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto · <span id="appVersionFooter">v2.7.0</span> · <button class="link-btn" type="button" onclick="OB_APP.checkAppUpdates(true)">Cek Pembaruan</button></p>
     </div>
   </footer>
 
@@ -592,7 +598,7 @@
       <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.openGuideModal('pengunjung')">Petunjuk Pengunjung, Siswa/Guru &amp; Petugas</button>
       <a class="drawer-link" href="#petugas" onclick="OB_APP.toggleDrawer(false)">Area Petugas / Admin</a>
       <button id="drawerInstallBtn" class="drawer-link hide" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.handleInstallClick()">Pasang Aplikasi di Perangkat</button>
-      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.checkAppUpdates(true)">Cek Pembaruan Aplikasi (<span id="drawerVersionBadge">v2.6.0</span>)</button>
+      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.checkAppUpdates(true)">Cek Pembaruan Aplikasi (<span id="drawerVersionBadge">v2.7.0</span>)</button>
       <a class="drawer-link" href="https://wa.me/628132530912" target="_blank" rel="noopener">Hubungi Pustakawan (WA)</a>
     </div>
   </div>

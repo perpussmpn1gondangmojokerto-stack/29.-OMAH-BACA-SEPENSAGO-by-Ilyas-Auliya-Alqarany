@@ -4646,6 +4646,70 @@ window.OB_APP = (function () {
     });
   }
 
+  // === HERO TYPING TEXT EFFECT ===
+
+  var HERO_TYPING_TITLES = [
+    'Portal Baca Online 24 Jam',
+    'Katalog OPAC & Booking Cetak',
+    'Kartu Anggota QR & Barcode KTP',
+    'Agenda, Pengumuman & Karya Siswa',
+    'Akses Siswa, Guru & TU Terpadu'
+  ];
+
+  function initHeroTyping() {
+    var el = $('heroTypingText');
+    if (!el || !HERO_TYPING_TITLES.length) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.textContent = HERO_TYPING_TITLES[0];
+      return;
+    }
+
+    var idx = 0;
+    var charIdx = HERO_TYPING_TITLES[0].length;
+    var isDeleting = true;
+    var timer = null;
+
+    function schedule(delay) {
+      clearTimeout(timer);
+      if (document.visibilityState === 'hidden') return;
+      timer = setTimeout(tick, delay);
+    }
+
+    function tick() {
+      var phrase = HERO_TYPING_TITLES[idx] || '';
+      if (isDeleting) {
+        charIdx = Math.max(0, charIdx - 1);
+        el.textContent = phrase.substring(0, charIdx);
+        if (charIdx === 0) {
+          isDeleting = false;
+          idx = (idx + 1) % HERO_TYPING_TITLES.length;
+          schedule(340);
+        } else {
+          schedule(34);
+        }
+      } else {
+        charIdx = Math.min(phrase.length, charIdx + 1);
+        el.textContent = phrase.substring(0, charIdx);
+        if (charIdx >= phrase.length) {
+          isDeleting = true;
+          schedule(1900);
+        } else {
+          schedule(62);
+        }
+      }
+    }
+
+    el.textContent = HERO_TYPING_TITLES[0];
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        clearTimeout(timer);
+      } else {
+        schedule(450);
+      }
+    });
+    schedule(1650);
+  }
+
   // === BOOTSTRAP ===
 
   function init() {
@@ -4655,6 +4719,7 @@ window.OB_APP = (function () {
       if (dd && !dd.contains(e.target)) toggleGuideDropdown(false);
     });
     initTheme();
+    initHeroTyping();
     initFaqAndBot();
     renderLogoSlider();
     renderCalendar();

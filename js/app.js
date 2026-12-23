@@ -240,20 +240,103 @@ window.OB_APP = (function () {
     applyTheme(saved === 'dark' ? 'dark' : 'light');
   }
 
+  var ICON_SUN_SVG = '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+  var ICON_MOON_SVG = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+
+  function syncThemeStudioUI(mode) {
+    var isDark = mode === 'dark';
+    var hBtn = $('btnThemeToggle');
+    if (hBtn) hBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    var cBtn = $('btnThemeCardToggle');
+    if (cBtn) cBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    var cIcon = $('themeCardIcon');
+    if (cIcon) cIcon.innerHTML = isDark ? ICON_MOON_SVG : ICON_SUN_SVG;
+    var cLabel = $('themeCardModeLabel');
+    if (cLabel) cLabel.textContent = isDark ? 'Mode Gelap Malam' : 'Mode Terang Siang';
+    if ($('themeTokenBg')) $('themeTokenBg').textContent = isDark ? '#0B1324 · Malam' : '#F8FAFC · Siang';
+    if ($('themeTokenTx')) $('themeTokenTx').textContent = isDark ? '#F1F5F9 · Cerah' : '#0F172A · Tegas';
+    if ($('themeTokenBd')) $('themeTokenBd').textContent = isDark ? '#1E293B · Halus' : '#E2E8F0 · Lembut';
+    if ($('themeTokenContrast')) $('themeTokenContrast').textContent = isDark ? 'Nyaman (Mode Malam)' : 'Tinggi (Mode Siang)';
+  }
+
   function applyTheme(mode) {
     document.documentElement.setAttribute('data-theme', mode);
     try { localStorage.setItem('ob_theme', mode); } catch (e) {}
     var ic = $('iconTheme');
     if (ic) {
-      ic.innerHTML = mode === 'dark'
-        ? '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>'
-        : '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+      ic.innerHTML = mode === 'dark' ? ICON_SUN_SVG : ICON_MOON_SVG;
     }
+    syncThemeStudioUI(mode);
   }
 
   function toggleTheme() {
     var cur = document.documentElement.getAttribute('data-theme');
     applyTheme(cur === 'dark' ? 'light' : 'dark');
+  }
+
+  function extractAvatarInitials(fullName) {
+    var base = String(fullName || '').split(',')[0].replace(/\s+/g, ' ').trim();
+    if (!base) return 'OB';
+    var parts = base.split(' ');
+    var chars = '';
+    for (var i = 0; i < parts.length && chars.length < 2; i++) {
+      var clean = parts[i].replace(/^[^A-Za-z0-9\u00C0-\u024F]+/, '');
+      if (clean) chars += clean.charAt(0).toUpperCase();
+    }
+    return chars || 'OB';
+  }
+
+  function updateAvatarGeneratorStudio() {
+    var input = $('avatarGenInput');
+    var badge = $('avatarGenBadge');
+    if (!input || !badge) return;
+    var rawName = (input.value || '').replace(/\s+/g, ' ').trim();
+    var initials = extractAvatarInitials(rawName);
+    var hasText = rawName.length > 0;
+    var finalCode = hasText ? initials : 'OB';
+    badge.textContent = finalCode;
+    if ($('avatarGenNamePreview')) {
+      $('avatarGenNamePreview').textContent = hasText ? rawName : 'Belum ada nama diketik';
+    }
+    if ($('avatarGenCountTag')) {
+      $('avatarGenCountTag').textContent = hasText
+        ? (finalCode.length + ' Huruf Inisial')
+        : 'Siap Input';
+    }
+    if ($('avatarGenMeta')) {
+      $('avatarGenMeta').textContent = hasText
+        ? ('Inisial otomatis: ' + finalCode + ' · Siap dipakai di kartu anggota')
+        : 'Ketik nama lengkap untuk melihat ekstraksi inisial otomatis';
+    }
+  }
+
+  function syncRegAvatarPreviews() {
+    if ($('regSiswaAvatarBadge') && $('regNama')) {
+      $('regSiswaAvatarBadge').textContent = extractAvatarInitials($('regNama').value);
+    }
+    if ($('regGuruAvatarBadge') && $('regGuruNama')) {
+      $('regGuruAvatarBadge').textContent = extractAvatarInitials($('regGuruNama').value);
+    }
+  }
+
+  function initAvatarGenerator() {
+    var studioInput = $('avatarGenInput');
+    if (studioInput && !studioInput.getAttribute('data-avatar-bound')) {
+      studioInput.setAttribute('data-avatar-bound', '1');
+      studioInput.addEventListener('input', updateAvatarGeneratorStudio);
+    }
+    var regNama = $('regNama');
+    if (regNama && !regNama.getAttribute('data-avatar-bound')) {
+      regNama.setAttribute('data-avatar-bound', '1');
+      regNama.addEventListener('input', syncRegAvatarPreviews);
+    }
+    var regGuruNama = $('regGuruNama');
+    if (regGuruNama && !regGuruNama.getAttribute('data-avatar-bound')) {
+      regGuruNama.setAttribute('data-avatar-bound', '1');
+      regGuruNama.addEventListener('input', syncRegAvatarPreviews);
+    }
+    updateAvatarGeneratorStudio();
+    syncRegAvatarPreviews();
   }
 
   function toggleDrawer(open) {
@@ -472,6 +555,7 @@ window.OB_APP = (function () {
 
   function openAuthModal(tab) {
     switchAuthTab(tab || 'siswa');
+    syncRegAvatarPreviews();
     $('authModal').classList.add('open');
   }
 
@@ -1488,11 +1572,18 @@ window.OB_APP = (function () {
     var guru = isMemberGuru(p);
     var qrSvg = window.OB_AUTH.renderQrSvg(p.nis, 78);
     var barcodeSvg = window.OB_AUTH.renderBarcodeSvg(p.nis);
+    var initials = extractAvatarInitials(p.nama);
     return '<div class="id-card-top">' +
         '<div><small style="opacity:0.8;display:block;font-size:0.72rem">' + (guru ? 'KARTU ANGGOTA GURU &amp; TU' : 'KARTU ANGGOTA SISWA') + '</small><strong style="font-size:1rem">Omah Baca Spensago</strong></div>' +
         '<span class="tag" style="background:rgba(255,255,255,0.2);color:#fff">' + esc(guru ? 'Guru / TU' : p.tingkat) + '</span>' +
       '</div>' +
-      '<div style="font-size:1.22rem;font-weight:800;margin-bottom:10px">' + esc(p.nama) + '</div>' +
+      '<div class="id-card-person">' +
+        '<span class="avatar-badge id-card-avatar" aria-hidden="true">' + esc(initials) + '</span>' +
+        '<div>' +
+          '<div style="font-size:1.2rem;font-weight:800;line-height:1.2">' + esc(p.nama) + '</div>' +
+          '<div style="font-size:0.74rem;opacity:0.84">' + esc(guru ? (p.kelas || 'Guru & Tenaga Kependidikan') : (p.kelas || p.tingkat || 'Siswa Aktif')) + '</div>' +
+        '</div>' +
+      '</div>' +
       '<div class="id-card-meta">' +
         '<div><small>' + (guru ? 'NIP / ID Anggota' : 'NIS') + '</small><strong>' + esc(p.nis) + '</strong></div>' +
         '<div><small>' + (guru ? 'Mapel / Jabatan' : 'Kelas') + '</small><strong>' + esc(p.kelas || p.tingkat) + '</strong></div>' +
@@ -4720,6 +4811,7 @@ window.OB_APP = (function () {
     });
     initTheme();
     initHeroTyping();
+    initAvatarGenerator();
     initFaqAndBot();
     renderLogoSlider();
     renderCalendar();
@@ -4737,6 +4829,7 @@ window.OB_APP = (function () {
 
   return {
     toggleTheme: toggleTheme,
+    extractAvatarInitials: extractAvatarInitials,
     toggleDrawer: toggleDrawer,
     navTo: navTo,
     goToMemberOrAuth: goToMemberOrAuth,

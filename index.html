@@ -12,6 +12,9 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="css/app.css">
   <style id="dynamicPrintPageStyle"></style>
 </head>
@@ -113,7 +116,7 @@
     <div class="container hero-grid">
       <div class="hero-content">
         <div class="hero-kicker">Kreatif · Inovatif · Tanggap · Aktif</div>
-        <h1>Omah Baca <span>Spensago</span></h1>
+        <h1><span class="hero-gradient-title">Omah Baca Spensago</span></h1>
         <div class="hero-typing-row">
           <span class="hero-typing-label">Layanan Unggulan:</span>
           <span class="hero-typing-wrap"><span id="heroTypingText" class="hero-typing-text">Portal Baca Online 24 Jam</span><span class="hero-cursor" aria-hidden="true"></span></span>
@@ -135,6 +138,46 @@
         </div>
       </div>
       <img class="hero-logo" src="assets/logo-omah-baca.jpg" alt="Logo Resmi Omah Baca Spensago SMPN 1 Gondang">
+    </div>
+    <div class="container hero-magic-wrap">
+      <div class="magic-grid" aria-label="Fitur Unggulan Omah Baca Spensago">
+        <a class="magic-card" href="#baca-online">
+          <div class="magic-card-inner">
+            <div class="magic-card-head">
+              <span class="magic-card-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+              </span>
+              <span class="magic-card-pill">Akses 24 Jam</span>
+            </div>
+            <strong>Portal Baca &amp; Referensi Publik</strong>
+            <span>Jelajahi iPusnas, Rumah Pendidikan, KBBI, dan sumber literasi daring langsung tanpa antre.</span>
+          </div>
+        </a>
+        <button class="magic-card" type="button" onclick="OB_APP.goToMemberOrAuth()">
+          <div class="magic-card-inner">
+            <div class="magic-card-head">
+              <span class="magic-card-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2"/><path d="M15 12h2"/><path d="M7 16h10"/></svg>
+              </span>
+              <span class="magic-card-pill">ISO 7810 ID-1</span>
+            </div>
+            <strong>OPAC &amp; Kartu Digital QR/Barcode</strong>
+            <span>Katalog koleksi cetak real-time, booking buku, dan kartu anggota Siswa/Guru siap cetak PDF.</span>
+          </div>
+        </button>
+        <a class="magic-card" href="#karya">
+          <div class="magic-card-inner">
+            <div class="magic-card-head">
+              <span class="magic-card-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </span>
+              <span class="magic-card-pill">Agenda Real-Time</span>
+            </div>
+            <strong>Kalender &amp; Papan Pengumuman</strong>
+            <span>Notifikasi jadwal literasi sekolah, pengingat tenggat pinjam, dan kotak saran warga sekolah.</span>
+          </div>
+        </a>
+      </div>
     </div>
   </section>
 
@@ -454,6 +497,102 @@
         <a class="btn" href="https://wa.me/628132530912?text=Halo%20Omah%20Baca%20Spensago%2C%20saya%20butuh%20bantuan" target="_blank" rel="noopener">Hubungi Pustakawan via WhatsApp</a>
       </div>
     </div>
+
+    <!-- Komposisi Editorial Font Family Mix (2 Kolom) -->
+    <div class="container editorial-mix-wrap">
+      <div class="editorial-mix-grid">
+        <div class="editorial-mix-copy">
+          <div class="eyebrow">Tipografi &amp; Budaya Literasi</div>
+          <h3 class="editorial-serif-title">Membaca Membangun Nalar, Menulis Mengabadikan Gagasan</h3>
+          <p class="editorial-sans-copy">Komposisi editorial ini memadukan keteduhan huruf serif klasik untuk penekanan gagasan utama, keterbacaan sans-serif modern untuk penjelasan informatif, serta blok spesifikasi monospace terstruktur agar standar layanan perpustakaan mudah dipindai oleh siswa, guru, maupun pengunjung.</p>
+        </div>
+        <aside class="editorial-mono-card" aria-label="Spesifikasi Sistem Perpustakaan">
+          <div class="editorial-mono-top">
+            <span class="editorial-mono-dot"></span>
+            <span>COLOPHON // OMAH-BACA-SPENSAGO</span>
+          </div>
+          <div class="editorial-mono-list">
+            <div class="editorial-mono-row">
+              <span class="editorial-mono-key">STANDAR_KATALOG</span>
+              <span class="editorial-mono-val">DDC Pustaka 7,5 &times; 12,5 cm</span>
+            </div>
+            <div class="editorial-mono-row">
+              <span class="editorial-mono-key">IDENTITAS_KARTU</span>
+              <span class="editorial-mono-val">KTP ISO 7810 ID-1 (QR + Code-39)</span>
+            </div>
+            <div class="editorial-mono-row">
+              <span class="editorial-mono-key">KUOTA_SIRKULASI</span>
+              <span class="editorial-mono-val">Maks. 2 Eksemplar / 5 Hari WIB</span>
+            </div>
+            <div class="editorial-mono-row">
+              <span class="editorial-mono-key">MODE_LAYANAN</span>
+              <span class="editorial-mono-val">Portal Baca 24J + OPAC Anggota</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Studio Interaktif: Dark/Light Summary Card & Avatar Initials Generator -->
+    <div class="container studio-split-grid">
+      <!-- Kartu Kontrol & Ringkasan Dark/Light Mode -->
+      <div id="themeSummaryCard" class="studio-card theme-summary-card">
+        <div class="studio-card-head">
+          <div>
+            <div class="eyebrow">Tampilan &amp; Kenyamanan Baca</div>
+            <h3 class="studio-card-title">Mode Tema Siang / Malam</h3>
+          </div>
+          <button id="btnThemeCardToggle" class="theme-toggle-pill" type="button" onclick="OB_APP.toggleTheme()" aria-pressed="false" aria-label="Ganti antara Mode Terang Siang dan Mode Gelap Malam">
+            <span class="theme-pill-icon" id="themeCardIconWrap" aria-hidden="true">
+              <svg id="themeCardIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </span>
+            <span id="themeCardModeLabel">Mode Terang Siang</span>
+          </button>
+        </div>
+        <p class="studio-card-sub">Sesuaikan warna latar, ketajaman teks, garis pembatas, dan kontras kartu ringkasan secara halus antara terang siang hari dan gelap malam hari.</p>
+        <div class="theme-summary-metrics">
+          <div class="theme-metric-box">
+            <span>Latar Utama</span>
+            <strong id="themeTokenBg">#F8FAFC · Siang</strong>
+          </div>
+          <div class="theme-metric-box">
+            <span>Teks &amp; Judul</span>
+            <strong id="themeTokenTx">#0F172A · Tegas</strong>
+          </div>
+          <div class="theme-metric-box">
+            <span>Tepian &amp; Border</span>
+            <strong id="themeTokenBd">#E2E8F0 · Lembut</strong>
+          </div>
+          <div class="theme-metric-box">
+            <span>Kontras Kartu</span>
+            <strong id="themeTokenContrast">Tinggi (Mode Siang)</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Avatar Initials Generator Real-Time -->
+      <div id="avatarGenCard" class="studio-card avatar-gen-card">
+        <div class="studio-card-head">
+          <div>
+            <div class="eyebrow">Identitas Anggota Real-Time</div>
+            <h3 class="studio-card-title">Avatar Initials Generator</h3>
+          </div>
+          <span class="tag" id="avatarGenCountTag">2 Huruf Inisial</span>
+        </div>
+        <p class="studio-card-sub">Ketik nama lengkap untuk mengekstrak maksimal dua huruf inisial secara real-time ke dalam lencana lingkaran bergradien — terhubung ke pendaftaran &amp; Kartu Digital.</p>
+        <div class="avatar-gen-stage">
+          <div id="avatarGenBadge" class="avatar-badge avatar-badge-lg" aria-live="polite">RP</div>
+          <div class="avatar-gen-info">
+            <strong id="avatarGenNamePreview">Raka Pratama</strong>
+            <span id="avatarGenMeta">Inisial otomatis: RP · Siap dipakai di kartu anggota</span>
+          </div>
+        </div>
+        <div class="avatar-gen-input-wrap">
+          <label class="field-label" for="avatarGenInput">Coba Nama Lengkap</label>
+          <input id="avatarGenInput" type="text" value="Raka Pratama" maxlength="80" placeholder="Ketik nama lengkap, mis. Raka Pratama" autocomplete="off">
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- FAQ Interaktif -->
@@ -550,7 +689,7 @@
           <div><a href="https://www.youtube.com/channel/UChShd5-GylOjw41yAbh4jMQ" target="_blank" rel="noopener">YouTube Perpustakaan</a></div>
         </div>
       </div>
-      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto · <span id="appVersionFooter">v2.7.0</span> · <button class="link-btn" type="button" onclick="OB_APP.checkAppUpdates(true)">Cek Pembaruan</button></p>
+      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto · <span id="appVersionFooter">v2.8.0</span> · <button class="link-btn" type="button" onclick="OB_APP.checkAppUpdates(true)">Cek Pembaruan</button></p>
     </div>
   </footer>
 
@@ -598,7 +737,7 @@
       <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.openGuideModal('pengunjung')">Petunjuk Pengunjung, Siswa/Guru &amp; Petugas</button>
       <a class="drawer-link" href="#petugas" onclick="OB_APP.toggleDrawer(false)">Area Petugas / Admin</a>
       <button id="drawerInstallBtn" class="drawer-link hide" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.handleInstallClick()">Pasang Aplikasi di Perangkat</button>
-      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.checkAppUpdates(true)">Cek Pembaruan Aplikasi (<span id="drawerVersionBadge">v2.7.0</span>)</button>
+      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.checkAppUpdates(true)">Cek Pembaruan Aplikasi (<span id="drawerVersionBadge">v2.8.0</span>)</button>
       <a class="drawer-link" href="https://wa.me/628132530912" target="_blank" rel="noopener">Hubungi Pustakawan (WA)</a>
     </div>
   </div>
@@ -679,7 +818,10 @@
             </div>
             <div>
               <label class="field-label" for="regNama">Nama Lengkap</label>
-              <input id="regNama" placeholder="Nama lengkap sesuai absen">
+              <div class="reg-avatar-row">
+                <span id="regSiswaAvatarBadge" class="avatar-badge avatar-badge-sm" aria-hidden="true">OB</span>
+                <input id="regNama" placeholder="Nama lengkap sesuai absen">
+              </div>
             </div>
             <div class="form-grid cols-2">
               <div>
@@ -712,7 +854,10 @@
             </div>
             <div>
               <label class="field-label" for="regGuruNama">Nama Lengkap &amp; Gelar *</label>
-              <input id="regGuruNama" placeholder="Contoh: Siti Aminah, S.Pd">
+              <div class="reg-avatar-row">
+                <span id="regGuruAvatarBadge" class="avatar-badge avatar-badge-sm" aria-hidden="true">OB</span>
+                <input id="regGuruNama" placeholder="Contoh: Siti Aminah, S.Pd">
+              </div>
             </div>
             <div class="form-grid cols-2">
               <div>

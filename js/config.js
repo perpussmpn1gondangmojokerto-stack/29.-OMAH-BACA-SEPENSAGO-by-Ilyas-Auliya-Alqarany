@@ -7,8 +7,8 @@
  */
 window.OB_CONFIG = {
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxuLEvjzGSDJ2gKtn6uanUOjo9Zrhl0h1OGwaqVEIozI7ClmV2AmmsmziIXC0kXNT9E/exec',
-  APP_VERSION: '2.7.0',
-  APP_UPDATE_NOTE: 'Pembaruan Hero Banner berdesain gelap modern dengan pendar cahaya halus di pojok kanan atas, efek teks mengetik bergantian (Typing Text Effect) antar judul fitur, serta kursor ketik berkedip.',
+  APP_VERSION: '2.8.0',
+  APP_UPDATE_NOTE: 'Pembaruan UI/UX: Gradient Text Effect pada judul landing page, Kartu Fitur Linear Magic Border beranimasi conic-gradient, Kartu & Tombol Dark/Light Mode dengan transisi halus, Komposisi Tipografi Font Family Mix 2 kolom, dan Avatar Initials Generator real-time.',
   APP_NAME: 'Omah Baca Spensago',
   SCHOOL_NAME: 'SMP Negeri 1 Gondang',
   DISTRICT: 'Kec. Gondang, Kab. Mojokerto, Jawa Timur',

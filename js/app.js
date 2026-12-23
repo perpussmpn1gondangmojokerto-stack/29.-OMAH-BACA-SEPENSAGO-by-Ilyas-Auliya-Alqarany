@@ -344,11 +344,39 @@ window.OB_APP = (function () {
     if (el) el.classList.toggle('open', !!open);
   }
 
-  function navTo(sectionId, btnEl) {
-    if (btnEl) {
+  function setActiveDeckMenu(keyOrEl) {
+    var btns = document.querySelectorAll('.deck-menu-btn');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.remove('active');
+    if (!keyOrEl) return;
+    if (typeof keyOrEl === 'string') {
+      var match = document.querySelector('.deck-menu-btn[data-deck="' + keyOrEl + '"]');
+      if (match) match.classList.add('active');
+    } else if (keyOrEl.classList) {
+      keyOrEl.classList.add('active');
+    }
+  }
+
+  function jumpToAgendaSection(btnEl) {
+    setActiveDeckMenu(btnEl || 'agenda');
+    var homeDash = $('homeAgendaDash');
+    if (homeDash && !homeDash.classList.contains('hide')) {
+      homeDash.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    var calEl = $('calendarSection');
+    if (calEl) {
+      calEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    navTo('karya', null, 'agenda');
+  }
+
+  function navTo(sectionId, btnEl, deckKey) {
+    if (btnEl && btnEl.classList && btnEl.classList.contains('bottom-nav-item')) {
       document.querySelectorAll('.bottom-nav-item').forEach(function (b) { b.classList.remove('active'); });
       btnEl.classList.add('active');
     }
+    setActiveDeckMenu(deckKey || sectionId);
     var target = $(sectionId);
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -504,20 +532,24 @@ window.OB_APP = (function () {
       $('headerAuthLabel').textContent = 'Guru: ' + user.nama.split(' ')[0];
       $('bottomAuthLabel').textContent = 'Kartu';
       $('heroBtnAkunLabel').textContent = 'Buka Kartu & Dashboard Guru';
+      if ($('deckAuthLabel')) $('deckAuthLabel').textContent = 'Kartu Guru (' + user.nama.split(' ')[0] + ')';
       if ($('akunEyebrow')) $('akunEyebrow').textContent = 'Portal Pribadi Guru & TU';
     } else if (isSiswa) {
       $('headerAuthLabel').textContent = user.nama.split(' ')[0] + ' (' + (user.tingkat || '') + ')';
       $('bottomAuthLabel').textContent = 'Kartu';
       $('heroBtnAkunLabel').textContent = 'Buka Kartu & Dashboard Siswa';
+      if ($('deckAuthLabel')) $('deckAuthLabel').textContent = 'Kartu ' + user.nama.split(' ')[0];
       if ($('akunEyebrow')) $('akunEyebrow').textContent = 'Portal Pribadi Siswa';
     } else if (isAdmin) {
       $('headerAuthLabel').textContent = 'Petugas';
       $('bottomAuthLabel').textContent = 'Admin';
       $('heroBtnAkunLabel').textContent = 'Panel Petugas';
+      if ($('deckAuthLabel')) $('deckAuthLabel').textContent = 'Panel Petugas';
     } else {
       $('headerAuthLabel').textContent = 'Masuk / Daftar';
       $('bottomAuthLabel').textContent = 'Masuk';
       $('heroBtnAkunLabel').textContent = 'Masuk / Daftar Anggota';
+      if ($('deckAuthLabel')) $('deckAuthLabel').textContent = 'Akun & Kartu Anggota';
     }
 
     // OPAC Buku Cetak: Terkunci penuh sebelum login
@@ -4832,6 +4864,8 @@ window.OB_APP = (function () {
     extractAvatarInitials: extractAvatarInitials,
     toggleDrawer: toggleDrawer,
     navTo: navTo,
+    setActiveDeckMenu: setActiveDeckMenu,
+    jumpToAgendaSection: jumpToAgendaSection,
     goToMemberOrAuth: goToMemberOrAuth,
     handleInstallClick: handleInstallClick,
     dismissInstallBanner: dismissInstallBanner,

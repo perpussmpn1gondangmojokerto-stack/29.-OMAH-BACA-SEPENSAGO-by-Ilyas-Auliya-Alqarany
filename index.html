@@ -50,7 +50,7 @@
   <!-- Sticky Navigation Header -->
   <header class="site-header">
     <div class="container nav-bar">
-      <a class="brand" href="#home">
+      <a class="brand" href="#home" onclick="OB_APP.setActiveDeckMenu('home')">
         <img src="assets/logo-omah-baca.jpg" alt="Logo Omah Baca Spensago">
         <span class="brand-text">
           <span>Omah Baca Spensago</span>
@@ -58,36 +58,12 @@
         </span>
       </a>
 
-      <nav class="nav-links" aria-label="Navigasi Utama">
-        <a class="nav-link" href="#home">Beranda</a>
-        <a class="nav-link" href="#baca-online">Baca Online</a>
-        <a class="nav-link" href="#katalog">Katalog OPAC</a>
-        <a class="nav-link" href="#karya">Karya &amp; Berita</a>
-        <div class="nav-dd" id="navGuideDd">
-          <button id="btnNavGuide" class="nav-link" type="button" onclick="OB_APP.toggleGuideDropdown()" aria-haspopup="true" aria-expanded="false">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            <span>Petunjuk</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-          <div class="nav-dd-menu" role="menu">
-            <button class="nav-dd-item" type="button" onclick="OB_APP.openGuideModal('pengunjung')">
-              <strong>Petunjuk Pengunjung</strong>
-              <small>Baca Online gratis tanpa akun &amp; pasang aplikasi</small>
-            </button>
-            <button class="nav-dd-item" type="button" onclick="OB_APP.openGuideModal('siswa')">
-              <strong>Petunjuk Anggota (Siswa &amp; Guru)</strong>
-              <small>Login Siswa (NIS+Kelas) &amp; Guru/TU (NIP/Nama), Kartu KTP, Booking</small>
-            </button>
-            <button class="nav-dd-item" type="button" onclick="OB_APP.openGuideModal('petugas')">
-              <strong>Petunjuk Petugas / Admin</strong>
-              <small>Setup Sheets, Import Excel anggota &amp; sirkulasi harian</small>
-            </button>
-          </div>
-        </div>
-        <a class="nav-link" href="#petugas">Petugas</a>
-      </nav>
-
       <div class="nav-actions">
+        <button class="btn btn-soft btn-sm nav-jump-deck-btn" type="button" onclick="OB_APP.navTo('navAppDeck')" title="Lihat Semua Menu Utama">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Semua Menu</span>
+        </button>
+
         <button id="btnInstallTop" class="btn btn-acc btn-sm hide" type="button" onclick="OB_APP.handleInstallClick()">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Pasang</span>
@@ -108,6 +84,104 @@
       </div>
     </div>
   </header>
+
+  <!-- Dek Navibar Utama Bersusun 3 dengan Garis Cahaya Berputar -->
+  <section id="navAppDeck" class="nav-glow-band" aria-label="Navibar Lengkap Aplikasi">
+    <div class="container">
+      <div class="nav-glow-wrap">
+        <div class="nav-glow-bloom" aria-hidden="true">
+          <div class="nav-glow-bloom-mask"></div>
+        </div>
+        <div class="nav-glow-shell">
+          <nav class="nav-glow-inner" aria-label="Menu Utama Aplikasi Bersusun 3">
+            <!-- Susun 1: Layanan Utama -->
+            <div class="nav-tier-row">
+              <span class="nav-tier-tag">01 · Utama</span>
+              <div class="nav-tier-items">
+                <a class="deck-menu-btn active" data-deck="home" href="#home" onclick="OB_APP.setActiveDeckMenu('home')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                  <span>Beranda</span>
+                </a>
+                <button class="deck-menu-btn" data-deck="agenda" type="button" onclick="OB_APP.jumpToAgendaSection(this)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                  <span>Pengumuman &amp; Agenda</span>
+                </button>
+                <a class="deck-menu-btn" data-deck="baca-online" href="#baca-online" onclick="OB_APP.setActiveDeckMenu('baca-online')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                  <span>Portal Baca Online</span>
+                </a>
+                <a class="deck-menu-btn" data-deck="katalog" href="#katalog" onclick="OB_APP.setActiveDeckMenu('katalog')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <span>Katalog OPAC</span>
+                </a>
+                <button class="deck-menu-btn" data-deck="akun" type="button" onclick="OB_APP.setActiveDeckMenu('akun');OB_APP.goToMemberOrAuth()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M7 16h10"/></svg>
+                  <span id="deckAuthLabel">Akun &amp; Kartu Anggota</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Susun 2: Literasi, Profil & Pengelola -->
+            <div class="nav-tier-row">
+              <span class="nav-tier-tag">02 · Portal</span>
+              <div class="nav-tier-items">
+                <a class="deck-menu-btn" data-deck="calendarSection" href="#calendarSection" onclick="OB_APP.setActiveDeckMenu('calendarSection')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  <span>Kalender Agenda</span>
+                </a>
+                <a class="deck-menu-btn" data-deck="karya" href="#karya" onclick="OB_APP.setActiveDeckMenu('karya')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  <span>Berita &amp; Karya Siswa</span>
+                </a>
+                <a class="deck-menu-btn" data-deck="profil" href="#profil" onclick="OB_APP.setActiveDeckMenu('profil')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+                  <span>Profil &amp; Jam Layanan</span>
+                </a>
+                <a class="deck-menu-btn" data-deck="themeSummaryCard" href="#themeSummaryCard" onclick="OB_APP.setActiveDeckMenu('themeSummaryCard')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+                  <span>Studio Tema &amp; Avatar</span>
+                </a>
+                <a class="deck-menu-btn" data-deck="petugas" href="#petugas" onclick="OB_APP.setActiveDeckMenu('petugas')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  <span>Area Petugas / Admin</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Susun 3: Panduan, Interaksi & Sistem -->
+            <div class="nav-tier-row">
+              <span class="nav-tier-tag">03 · Bantuan</span>
+              <div class="nav-tier-items">
+                <button class="deck-menu-btn" data-deck="saran" type="button" onclick="OB_APP.setActiveDeckMenu('saran');OB_APP.openSaranModal()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  <span>Kotak Saran &amp; Masukan</span>
+                </button>
+                <a class="deck-menu-btn" data-deck="faq" href="#faq" onclick="OB_APP.setActiveDeckMenu('faq')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                  <span>FAQ Bantuan</span>
+                </a>
+                <button class="deck-menu-btn" data-deck="guide-pengunjung" type="button" onclick="OB_APP.setActiveDeckMenu('guide-pengunjung');OB_APP.openGuideModal('pengunjung')">
+                  <span>Petunjuk Pengunjung</span>
+                </button>
+                <button class="deck-menu-btn" data-deck="guide-siswa" type="button" onclick="OB_APP.setActiveDeckMenu('guide-siswa');OB_APP.openGuideModal('siswa')">
+                  <span>Petunjuk Siswa &amp; Guru</span>
+                </button>
+                <button class="deck-menu-btn" data-deck="guide-petugas" type="button" onclick="OB_APP.setActiveDeckMenu('guide-petugas');OB_APP.openGuideModal('petugas')">
+                  <span>Petunjuk Petugas</span>
+                </button>
+                <button class="deck-menu-btn" data-deck="update" type="button" onclick="OB_APP.setActiveDeckMenu('update');OB_APP.checkAppUpdates(true)">
+                  <span>Cek Pembaruan</span>
+                </button>
+                <a class="deck-menu-btn" href="https://wa.me/628132530912" target="_blank" rel="noopener">
+                  <span>Hubungi Pustakawan (WA)</span>
+                </a>
+              </div>
+            </div>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- Hero Section -->
   <section class="hero" id="home">
@@ -689,7 +763,7 @@
           <div><a href="https://www.youtube.com/channel/UChShd5-GylOjw41yAbh4jMQ" target="_blank" rel="noopener">YouTube Perpustakaan</a></div>
         </div>
       </div>
-      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto · <span id="appVersionFooter">v2.8.0</span> · <button class="link-btn" type="button" onclick="OB_APP.checkAppUpdates(true)">Cek Pembaruan</button></p>
+      <p style="margin:24px 0 0;opacity:0.82;font-size:0.82rem">Omah Baca Spensago by Ilyas Auliya Alqarany @<span id="footerYear">2026</span> — Perpustakaan SMP Negeri 1 Gondang, Kab. Mojokerto · <span id="appVersionFooter">v2.9.0</span> · <button class="link-btn" type="button" onclick="OB_APP.checkAppUpdates(true)">Cek Pembaruan</button></p>
     </div>
   </footer>
 
@@ -737,7 +811,7 @@
       <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.openGuideModal('pengunjung')">Petunjuk Pengunjung, Siswa/Guru &amp; Petugas</button>
       <a class="drawer-link" href="#petugas" onclick="OB_APP.toggleDrawer(false)">Area Petugas / Admin</a>
       <button id="drawerInstallBtn" class="drawer-link hide" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.handleInstallClick()">Pasang Aplikasi di Perangkat</button>
-      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.checkAppUpdates(true)">Cek Pembaruan Aplikasi (<span id="drawerVersionBadge">v2.8.0</span>)</button>
+      <button class="drawer-link" type="button" onclick="OB_APP.toggleDrawer(false);OB_APP.checkAppUpdates(true)">Cek Pembaruan Aplikasi (<span id="drawerVersionBadge">v2.9.0</span>)</button>
       <a class="drawer-link" href="https://wa.me/628132530912" target="_blank" rel="noopener">Hubungi Pustakawan (WA)</a>
     </div>
   </div>
